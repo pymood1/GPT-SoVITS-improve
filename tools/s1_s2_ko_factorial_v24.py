@@ -16,14 +16,33 @@ ARMS={
  "gain16mild":(1.6,-26.,"euler",32,(0.,1.),.875),
  "gain16noise":(1.6,-23.,"euler",32,(0.,1.),.75),
 }
+# V25 isolates reference gain and guidance scheduling at fixed CFG 1.3.
+ARMS_V25={
+ "cfg13":ARMS["cfg13"],
+ "cfg13late":(1.3,None,"euler",32,(.25,1.),.875),
+ "gain13":ARMS["gain13"],
+ "gain13late":(1.3,-23.,"euler",32,(.25,1.),.875),
+ "gain16":ARMS["gain16"],
+ "gain16late":ARMS["gain16late"],
+}
+def arms_for_profile(profile):
+    if profile=="public-ko-factorial-v24":return ARMS
+    if profile=="public-ko-factorial-v25":return ARMS_V25
+    raise ValueError("Unknown factorial profile")
 def selftest():
     assert len(ARMS)==10 and ARMS["gain16"][0]==ARMS["cfg16"][0]
     assert {ARMS[a][0] for a in ("cfg13","cfg145","cfg16")}=={ARMS[a][0] for a in ("gain13","gain145","gain16")}
     assert ARMS["gain16mid"][3]*2==ARMS["gain16"][3]
+    assert len(ARMS_V25)==6 and arms_for_profile("public-ko-factorial-v24")==ARMS
+    for raw,late in (("cfg13","cfg13late"),("gain13","gain13late"),("gain16","gain16late")):
+        a,b=ARMS_V25[raw],ARMS_V25[late]
+        assert a[:4]==b[:4] and a[5]==b[5] and a[4]==(0.,1.) and b[4]==(.25,1.)
+    assert ARMS_V25["cfg13late"][1] is None and ARMS_V25["gain13late"][1]==-23.
     from tools.s1_s2_cfm_midpoint import selftest as cfm_test
     cfm_test()
     print("V24 factorial and matched NFE controls passed")
 def main(a):
+    arms=arms_for_profile(a.profile)
     import soundfile as sf
     from TTS_infer_pack.TTS import TTS,TTS_Config
     from tools.s1_waveform_frontend import ensure_worker_nltk
@@ -80,9 +99,9 @@ def main(a):
                 assert 0<z.size(-1)<=512 and z.max()<1024
                 tok=hashlib.sha256(z.cpu().numpy().tobytes()).hexdigest()
                 # Randomize order deterministically to reduce timing/order confounding.
-                order=np.random.default_rng(seed).permutation(list(ARMS))
+                order=np.random.default_rng(seed).permutation(list(arms))
                 for arm in order:
-                    arm=str(arm);rate,db,method,steps,interval,scale=ARMS[arm]
+                    arm=str(arm);rate,db,method,steps,interval,scale=arms[arm]
                     e.set_ref_audio(str(paths[db]))
                     e.prompt_cache["prompt_semantic"]=prompt.flatten().clone()
                     e.prompt_cache["phones"]=rx[0].tolist()
@@ -110,12 +129,13 @@ def main(a):
                         conditional_evals=sum(d["conditional_evals"] for d in counts),negative_evals=sum(d["negative_evals"] for d in counts))
                     rows.append(row)
                     print(json.dumps(dict(event="worker_progress",arm=arm,status="synthesized",language="ko",
-                        reference_index=ri,text_index=ti,completed=len(rows),total=len(manifest["pairs"])*2*len(ARMS))),flush=True)
-    assert len(rows)==len(manifest["pairs"])*2*len(ARMS)
+                        reference_index=ri,text_index=ti,completed=len(rows),total=len(manifest["pairs"])*2*len(arms))),flush=True)
+    assert len(rows)==len(manifest["pairs"])*2*len(arms)
     (a.output/"metrics.json").write_text(json.dumps(dict(status="completed",seed=a.seed,rows=rows,seconds=time.monotonic()-start),allow_nan=False))
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--selftest",action="store_true")
     for k in ("ko-test","weights","output"):p.add_argument("--"+k,type=Path)
+    p.add_argument("--profile",choices=("public-ko-factorial-v24","public-ko-factorial-v25"),default="public-ko-factorial-v24")
     p.add_argument("--seed",type=int,default=20261129);a=p.parse_args()
     if a.selftest:selftest()
     else:main(a)

@@ -8,7 +8,11 @@ def main():
     report={"code_sha":REQUEST["code_sha"],"status":"failed","stage":"mount","training_performed":False,"cfm_synthesis_performed":True,"source_run":45952006429}
     start=time.monotonic()
     OUT.mkdir(parents=True,exist_ok=False)
-    listen=Path("/kaggle/working/ko-factorial-v24")
+    profile=REQUEST["profile"]
+    assert profile in ("public-ko-factorial-v24","public-ko-factorial-v25")
+    v25=profile=="public-ko-factorial-v25"
+    report["profile"]=profile
+    listen=Path("/kaggle/working/ko-factorial-v25" if v25 else "/kaggle/working/ko-factorial-v24")
     listen.mkdir()
     try:
         def source(kernel,sha,cases,key):
@@ -69,34 +73,41 @@ def main():
         run_workers=runner.run_workers
         error_signature=runner.error_signature
         runner.ensure_frontend_resources(env)
-        from tools.s1_s2_ko_factorial_v24 import ARMS
+        from tools.s1_s2_ko_factorial_v24 import arms_for_profile
+        ARMS=arms_for_profile(profile)
         old21=source("gpt-sovits-s1-next-45990209360","5dcabc1fecb748457022f93c1a9a80da6dcbaf92",144,"actual_cases")
         old23=source("gpt-sovits-s1-next-46006831134","fd87872f858a8e26a2da85244ef1f1cdbb4df783",368,"actual_cases")
         from tools.prepare_s1_korean_replay import prepare as prepare_ko
         ko=listen/"ko"
         folders=[kt,prior/"expanded-alignment/ko_guard",old21/"word-alignment-v21/ko",old23/"multi-v23/ko"]
+        if v25:
+            old24=source("gpt-sovits-s1-next-46107716436","27fc4a289f8a437665c9657e8d1743a0a4cf5979",320,"actual_cases")
+            folders.append(old24/"ko-factorial-v24/ko")
         pairs=[p for folder in folders for p in json.loads((folder/"manifest.json").read_text())["pairs"]]
         items=[r for p in pairs for r in (p["reference"],*p["targets"])]
         prepare_ko(ko,8,2,revision="1fe937899f828af822293d05e086200946088bdf",split="train",
             excluded_speakers=[p["speaker_id"] for p in pairs],excluded_texts=[r["text"] for r in items],excluded_hashes=[r["sha256"] for r in items])
         assert len(json.loads((ko/"manifest.json").read_text())["pairs"])==8
         report["corpus"]={"ko_test_speakers":8,"ko_fresh_relative_to_v17_v19_v23":True,"ko_source_split":"train","ko_sample_rate":16000,"pretraining_overlap":"unknown"}
+        report["corpus"]["ko_excludes_v24"]=v25
         report["arms"]=ARMS
-        common=[sys.executable,"-u",str(ROOT/"tools/s1_s2_ko_factorial_v24.py"),"--ko-test",str(ko)]
-        cmds=[common+["--weights",str(weights/f"gpu{i}"),"--output",str(OUT/f"gpu{i}"),"--seed",str(20261129+i)] for i in range(2)]
+        per_seed=8*2*len(ARMS)
+        total_cases=2*per_seed
+        common=[sys.executable,"-u",str(ROOT/"tools/s1_s2_ko_factorial_v24.py"),"--ko-test",str(ko),"--profile",profile]
+        cmds=[common+["--weights",str(weights/f"gpu{i}"),"--output",str(OUT/f"gpu{i}"),"--seed",str((20261129 if not v25 else 20261201)+i)] for i in range(2)]
         report["stage"]="dual_track"
         run_workers(cmds,[dict(env,CUDA_VISIBLE_DEVICES=str(i)) for i in range(2)],["eval0","eval1"],report)
         reps=[json.loads((OUT/f"gpu{i}"/"metrics.json").read_text()) for i in range(2)]
-        assert all(r["status"]=="completed" and len(r["rows"])==160 for r in reps)
+        assert all(r["status"]=="completed" and len(r["rows"])==per_seed for r in reps)
         report["replications"]=reps
         report["actual_cases"]=sum(len(r["rows"]) for r in reps)
-        report["expected_cases"]=320
-        assert report["actual_cases"]==320
+        report["expected_cases"]=total_cases
+        assert report["actual_cases"]==total_cases
         for r in reps:
             for ri in range(1,9):
                 for ti in (1,2):
                     rr=[x for x in r["rows"] if x["language"]=="ko" and x["reference_index"]==ri and x["target_index"]==ti]
-                    assert len(rr)==10 and len({x["token_sha256"] for x in rr})==1
+                    assert len(rr)==len(ARMS) and {x["arm"] for x in rr}==set(ARMS) and len({x["token_sha256"] for x in rr})==1
         report["ko_fixed_token_parity"]=True
         def cases(m,lang):
             return [(ri,ti) for ri,p in enumerate(m["pairs"],1) for ti in (1,2)]
@@ -109,7 +120,7 @@ def main():
         download_model("large-v3")
         import statistics as st
         report["waveform_summary"]={}
-        for lang,folder,count in (("ko",ko,320),):
+        for lang,folder,count in (("ko",ko,total_cases),):
             m=json.loads((folder/"manifest.json").read_text())
             flat=cases(m,lang)
             indexes={k:j+1 for j,k in enumerate(flat)}
@@ -159,7 +170,7 @@ def main():
                         short=short,long=long,cap_hits=sum(x.get("cap_hit",False) for x in rr),
                         median_periodicity=st.median(pp) if pp else None,mean_active_hf=st.mean(hf) if hf else None, mean_generation_seconds=st.mean(x["generation_seconds"] for x in rr), mean_conditional_evals=st.mean(x["conditional_evals"] for x in rr), mean_negative_evals=st.mean(x["negative_evals"] for x in rr))
         report["score_backends"]={"asr":"ct2_cuda_float32","speaker":"cuda_fp32"}
-        report["caveats"]="Fresh relative to listed Zeroth speaker/text/audio splits, historical pretraining overlap unknown. Fixed target and prompt semantic tokens; gain alters S2 reference acoustics only. Same per-case seed, noise scale deliberately differs in one arm. HF and periodicity are not listening scores. Eight speaker clusters; no deployment selection."
+        report["caveats"]="Fresh relative to listed Zeroth speaker/text/audio splits, historical pretraining overlap unknown. Fixed target and prompt semantic tokens; gain alters S2 reference acoustics only. Same per-case seed; noise scale differs in one V24 arm only. HF and periodicity are not listening scores. Eight speaker clusters; no deployment selection."
         # Randomized filenames; retain answer key separately and exclude real/oracle.
         import random
         blind=listen/"blind-listening";blind.mkdir()
@@ -184,7 +195,7 @@ def main():
     finally:
         report["seconds"]=round(time.monotonic()-start,3)
         Path("/kaggle/working/s1-next-result.json").write_text(json.dumps(report,allow_nan=False,indent=2))
-        print("Korean factorial v24 status",report["status"],report.get("actual_cases",0),flush=True)
+        print("Korean factorial status",report["status"],report.get("actual_cases",0),flush=True)
         if report["status"]=="completed":
             from tools.kaggle_s1_live_status import emit_summary
             emit_summary(report)

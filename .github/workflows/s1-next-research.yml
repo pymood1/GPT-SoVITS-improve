@@ -73,6 +73,8 @@ jobs:
           python tools/s1_s2_generalization_split.py --selftest
           python tools/acoustic_native_bandwidth.py --selftest
           python tools/s1_s2_cfm_midpoint.py
+          PYTHONPATH=. python tools/s1_s2_ko_factorial_v24.py --selftest
+          python -m py_compile tools/s1_s2_ko_factorial_v24.py tools/kaggle_s1_s2_ko_factorial_v24.py
           PYTHONPATH=. python tools/s1_semantic_robustness.py --selftest
           PYTHONPATH=. python tools/s1_eos_duration_audit.py --selftest
           python -m py_compile tools/s1_eos_duration_audit.py
