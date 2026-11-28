@@ -294,6 +294,10 @@ jobs:
             fi
             sleep 30
           done
+          if ! test -s "$RUNNER_TEMP/s1-next-result/s1-next-result.json"; then
+            echo "::error::Polling budget exhausted; remote kernel may still be queued or running. Recover the existing kernel; do not resubmit."
+            exit 1
+          fi
           python - "$RUNNER_TEMP/s1-next-result/s1-next-result.json" <<'PY'
           import json,sys
           from pathlib import Path
