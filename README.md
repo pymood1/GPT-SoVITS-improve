@@ -27,6 +27,10 @@ A Powerful Few-shot Voice Conversion and Text-to-Speech WebUI.<br><br>
 
 ---
 
+## GPT-SoVITS-improve — Stable practical V1
+
+The default branch is the stable release entry point. Practical V1 is the verified private V5dev bundle, independent of upstream model version numbers. See [release and research policy (한국어)](./docs/PRACTICAL_RELEASE_POLICY.md) and [pinned launcher](./tools/launch_practical.py). Experimental S1/S2 development stays on research branches; private weights and recordings stay outside GitHub.
+
 ## GPT-SoVITS-improve development notes
 
 This fork contains experimental V5dev Colab and emotion-control work.

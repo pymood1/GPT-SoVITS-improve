@@ -50,6 +50,11 @@ jobs:
         run: |
           python tests/test_kaggle_dataset.py
 
+      - name: Stable V1 launcher smoke
+        run: |
+          python -m py_compile tools/launch_practical.py
+          python tests/test_launch_practical.py
+
       - name: Validate notebooks as JSON
         run: |
           python - <<'PY'
