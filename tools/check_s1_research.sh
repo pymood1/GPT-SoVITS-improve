@@ -38,6 +38,8 @@ python tools/s1_native_stop_trace.py --selftest
 python tools/s1_ko_replay_diagnostic.py --selftest
 python tools/audit_s1_practical_release.py --selftest
 python tools/s1_pilot_registry.py
+python tools/s1_practical_pair_runner.py --selftest
+python -m py_compile tools/s1_practical_pair_runner.py
 python -m py_compile tools/s1_ko_replay_diagnostic.py
 
 python -m py_compile tools/s1_masked_refinement.py
