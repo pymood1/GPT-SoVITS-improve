@@ -9,10 +9,11 @@ def main():
     start=time.monotonic()
     OUT.mkdir(parents=True,exist_ok=False)
     profile=REQUEST["profile"]
-    assert profile in ("public-ko-factorial-v24","public-ko-factorial-v25")
+    assert profile in ("public-ko-factorial-v24","public-ko-factorial-v25","public-ko-factorial-v26")
+    v26=profile=="public-ko-factorial-v26"
     v25=profile=="public-ko-factorial-v25"
     report["profile"]=profile
-    listen=Path("/kaggle/working/ko-factorial-v25" if v25 else "/kaggle/working/ko-factorial-v24")
+    listen=Path("/kaggle/working/ko-factorial-"+profile.rsplit("-",1)[-1])
     listen.mkdir()
     try:
         def source(kernel,sha,cases,key):
@@ -80,21 +81,26 @@ def main():
         from tools.prepare_s1_korean_replay import prepare as prepare_ko
         ko=listen/"ko"
         folders=[kt,prior/"expanded-alignment/ko_guard",old21/"word-alignment-v21/ko",old23/"multi-v23/ko"]
-        if v25:
+        if v25 or v26:
             old24=source("gpt-sovits-s1-next-46107716436","27fc4a289f8a437665c9657e8d1743a0a4cf5979",320,"actual_cases")
             folders.append(old24/"ko-factorial-v24/ko")
+        if v26:
+            old25=source("gpt-sovits-s1-next-46177409316","55c3297f81ae378064ff37a528d79c8061a41d79",192,"actual_cases")
+            folders.append(old25/"ko-factorial-v25/ko")
         pairs=[p for folder in folders for p in json.loads((folder/"manifest.json").read_text())["pairs"]]
         items=[r for p in pairs for r in (p["reference"],*p["targets"])]
         prepare_ko(ko,8,2,revision="1fe937899f828af822293d05e086200946088bdf",split="train",
             excluded_speakers=[p["speaker_id"] for p in pairs],excluded_texts=[r["text"] for r in items],excluded_hashes=[r["sha256"] for r in items])
         assert len(json.loads((ko/"manifest.json").read_text())["pairs"])==8
         report["corpus"]={"ko_test_speakers":8,"ko_fresh_relative_to_v17_v19_v23":True,"ko_source_split":"train","ko_sample_rate":16000,"pretraining_overlap":"unknown"}
-        report["corpus"]["ko_excludes_v24"]=v25
+        report["corpus"]["ko_excludes_v24"]=v25 or v26
+        report["corpus"]["ko_excludes_v25"]=v26
+        if v26:report["corpus"]["quiet_challenge"]="attenuate only to -38 dBFS; not natural noise simulation"
         report["arms"]=ARMS
         per_seed=8*2*len(ARMS)
         total_cases=2*per_seed
         common=[sys.executable,"-u",str(ROOT/"tools/s1_s2_ko_factorial_v24.py"),"--ko-test",str(ko),"--profile",profile]
-        cmds=[common+["--weights",str(weights/f"gpu{i}"),"--output",str(OUT/f"gpu{i}"),"--seed",str((20261129 if not v25 else 20261201)+i)] for i in range(2)]
+        cmds=[common+["--weights",str(weights/f"gpu{i}"),"--output",str(OUT/f"gpu{i}"),"--seed",str((20261203 if v26 else 20261201 if v25 else 20261129)+i)] for i in range(2)]
         report["stage"]="dual_track"
         run_workers(cmds,[dict(env,CUDA_VISIBLE_DEVICES=str(i)) for i in range(2)],["eval0","eval1"],report)
         reps=[json.loads((OUT/f"gpu{i}"/"metrics.json").read_text()) for i in range(2)]
@@ -171,6 +177,7 @@ def main():
                         median_periodicity=st.median(pp) if pp else None,mean_active_hf=st.mean(hf) if hf else None, mean_generation_seconds=st.mean(x["generation_seconds"] for x in rr), mean_conditional_evals=st.mean(x["conditional_evals"] for x in rr), mean_negative_evals=st.mean(x["negative_evals"] for x in rr))
         report["score_backends"]={"asr":"ct2_cuda_float32","speaker":"cuda_fp32"}
         report["caveats"]="Fresh relative to listed Zeroth speaker/text/audio splits, historical pretraining overlap unknown. Fixed target and prompt semantic tokens; gain alters S2 reference acoustics only. Same per-case seed; noise scale differs in one V24 arm only. HF and periodicity are not listening scores. Eight speaker clusters; no deployment selection."
+        if v26:report["caveats"]+=" V26 artificially attenuates clean/native references; no claim of natural quiet-reference or noise generalization. Compare quiet variants to quiet_raw and native cfg13 separately."
         # Randomized filenames; retain answer key separately and exclude real/oracle.
         import random
         blind=listen/"blind-listening";blind.mkdir()

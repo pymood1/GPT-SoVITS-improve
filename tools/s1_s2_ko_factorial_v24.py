@@ -37,9 +37,37 @@ def adaptive_reference(raw, threshold_db=-36., max_boost_db=6., peak_limit=.98):
     gain=max(1.,min(10**(max_boost_db/20),peak_limit/peak))
     return (raw*gain).astype(raw.dtype),gain
 
+# V26: controlled quiet-reference challenge, same S1 tokens and CFM settings.
+ARMS_V26={
+ "cfg13":ARMS["cfg13"],
+ "quiet_raw":(1.3,"quiet_raw","euler",32,(0.,1.),.875),
+ "quiet_gain13":(1.3,"quiet_gain13","euler",32,(0.,1.),.875),
+ "quiet_hard":(1.3,"quiet_hard","euler",32,(0.,1.),.875),
+ "quiet_soft":(1.3,"quiet_soft","euler",32,(0.,1.),.875),
+}
+
+def rms_db(raw):
+    return float(20*np.log10(max(1e-12,np.sqrt(np.mean(np.asarray(raw,dtype=np.float64)**2)))))
+
+def quiet_reference(raw, target_db=-38.):
+    # Attenuate only; never amplify an already quiet input.
+    return (raw*min(1.,10**((target_db-rms_db(raw))/20))).astype(raw.dtype)
+
+def smooth_reference(raw, threshold_db=-36., max_boost_db=6., peak_limit=.98):
+    raw=np.asarray(raw)
+    if not raw.size or not np.isfinite(raw).all():
+        raise ValueError("Invalid reference")
+    peak=float(np.max(np.abs(raw)))
+    if peak==0 or rms_db(raw)<=-240.:
+        return raw,1.
+    boost=min(max_boost_db,max(0.,threshold_db-rms_db(raw)))
+    gain=max(1.,min(10**(boost/20),peak_limit/peak))
+    return (raw*gain).astype(raw.dtype),gain
+
 def arms_for_profile(profile):
     if profile=="public-ko-factorial-v24":return ARMS
     if profile=="public-ko-factorial-v25":return ARMS_V25
+    if profile=="public-ko-factorial-v26":return ARMS_V26
     raise ValueError("Unknown factorial profile")
 def selftest():
     assert len(ARMS)==10 and ARMS["gain16"][0]==ARMS["cfg16"][0]
@@ -59,6 +87,18 @@ def selftest():
     transient=np.zeros(10000,dtype=np.float32);transient[0]=.9
     assert np.max(np.abs(adaptive_reference(transient)[0]))<=.980001
     assert adaptive_reference(np.array([.02,-.02]))[1]==1.
+    assert len(arms_for_profile("public-ko-factorial-v26"))==5
+    assert all(a[0]==1.3 and a[2:]==ARMS["cfg13"][2:] for a in ARMS_V26.values())
+    atten=quiet_reference(normal)
+    assert np.isclose(rms_db(atten),-38.,atol=1e-5)
+    assert np.array_equal(quiet_reference(quiet),quiet)
+    soft,sg=smooth_reference(atten)
+    assert np.isclose(rms_db(soft),-36.,atol=1e-5) and np.isclose(sg,10**.1)
+    edge=np.array([10**(-36.001/20)],dtype=np.float64)
+    assert 1.<smooth_reference(edge)[1]<1.001
+    assert smooth_reference(normal)[1]==smooth_reference(np.zeros(10))[1]==1.
+    assert np.max(np.abs(smooth_reference(transient)[0]))<=.980001
+    assert np.isclose(smooth_reference(np.array([.001]))[1],10**.3)
     from tools.s1_s2_cfm_midpoint import selftest as cfm_test
     cfm_test()
     print("V24 factorial and matched NFE controls passed")
@@ -103,11 +143,21 @@ def main(a):
         for ri,pair in enumerate(manifest["pairs"],1):
             ref,rx,rb=frontend(pair["reference"])
             raw,rs=sf.read(ref,dtype="float32")
-            rms_db=20*np.log10(max(1e-12,np.sqrt(np.mean(raw.astype(np.float64)**2))))
+            original_rms_db=rms_db(raw)
             paths={None:ref}
             for db in (-23.,-26.):
                 w,_=level_match(raw,target_db=db,max_gain=8.)
                 path=tmp/f"ref{ri}-{db}.wav";sf.write(path,w,rs,subtype="FLOAT");paths[db]=path
+            input_rms={None:original_rms_db}
+            for db in (-23.,-26.):
+                input_rms[db]=rms_db(sf.read(paths[db],dtype="float32")[0])
+            if a.profile=="public-ko-factorial-v26":
+                quiet=quiet_reference(raw)
+                variants={"quiet_raw":quiet,"quiet_gain13":level_match(quiet,target_db=-23.,max_gain=8.)[0],
+                          "quiet_hard":adaptive_reference(quiet)[0],"quiet_soft":smooth_reference(quiet)[0]}
+                for key,value in variants.items():
+                    path=tmp/f"ref{ri}-{key}.wav";sf.write(path,value,rs,subtype="FLOAT");paths[key]=path
+                    input_rms[key]=rms_db(value)
             e.set_ref_audio(str(ref));prompt=e.prompt_cache["prompt_semantic"].reshape(1,-1).long().clone()
             for ti,target in enumerate(pair["targets"],1):
                 real,tx,tb=frontend(target);real_wave,real_sr=sf.read(real,dtype="float32")
@@ -146,7 +196,7 @@ def main(a):
                     sf.write(a.output/(stem+"-level.wav"),level,sr,subtype="PCM_16")
                     row=dict(arm=arm,language="ko",reference_index=ri,target_index=ti,token_sha256=tok,cap_hit=z.size(-1)>=512,
                         duration_ratio=(len(w)/sr)/(len(real_wave)/real_sr),noise=noise(w,sr),periodicity=periodicity(w,sr),
-                        level_gain=gain,reference_rms_db=float(rms_db),generation_seconds=elapsed,
+                        level_gain=gain,reference_rms_db=original_rms_db,conditioned_reference_rms_db=input_rms[db],generation_seconds=elapsed,
                         conditional_evals=sum(d["conditional_evals"] for d in counts),negative_evals=sum(d["negative_evals"] for d in counts))
                     rows.append(row)
                     print(json.dumps(dict(event="worker_progress",arm=arm,status="synthesized",language="ko",
@@ -156,7 +206,7 @@ def main(a):
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--selftest",action="store_true")
     for k in ("ko-test","weights","output"):p.add_argument("--"+k,type=Path)
-    p.add_argument("--profile",choices=("public-ko-factorial-v24","public-ko-factorial-v25"),default="public-ko-factorial-v24")
+    p.add_argument("--profile",choices=("public-ko-factorial-v24","public-ko-factorial-v25","public-ko-factorial-v26"),default="public-ko-factorial-v24")
     p.add_argument("--seed",type=int,default=20261129);a=p.parse_args()
     if a.selftest:selftest()
     else:main(a)
