@@ -9,7 +9,8 @@ def main():
     start=time.monotonic()
     OUT.mkdir(parents=True,exist_ok=False)
     profile=REQUEST["profile"]
-    assert profile in ("public-ko-factorial-v24","public-ko-factorial-v25","public-ko-factorial-v26")
+    assert profile in ("public-ko-factorial-v24","public-ko-factorial-v25","public-ko-factorial-v26","public-ko-replay-v27")
+    v27=profile=="public-ko-replay-v27"
     v26=profile=="public-ko-factorial-v26"
     v25=profile=="public-ko-factorial-v25"
     report["profile"]=profile
@@ -55,7 +56,7 @@ def main():
         report["stage"]="control_assets"
         from huggingface_hub import HfApi,hf_hub_download
         remote="lj1995/GPT-SoVITS"
-        revision=HfApi().model_info(remote).sha
+        revision="8f8857563c040d542de108a2c18b0425abd6c9c5" if v27 else HfApi().model_info(remote).sha
         report["control_asset_revision"]=revision
         pretrained=ROOT/"GPT_SoVITS/pretrained_models"
         for relative in ("v2Pro/s2Gv2ProPlus.pth","sv/pretrained_eres2netv2w24s4ep4.ckpt"):
@@ -74,33 +75,49 @@ def main():
         run_workers=runner.run_workers
         error_signature=runner.error_signature
         runner.ensure_frontend_resources(env)
-        from tools.s1_s2_ko_factorial_v24 import arms_for_profile
-        ARMS=arms_for_profile(profile)
-        old21=source("gpt-sovits-s1-next-45990209360","5dcabc1fecb748457022f93c1a9a80da6dcbaf92",144,"actual_cases")
-        old23=source("gpt-sovits-s1-next-46006831134","fd87872f858a8e26a2da85244ef1f1cdbb4df783",368,"actual_cases")
-        from tools.prepare_s1_korean_replay import prepare as prepare_ko
-        ko=listen/"ko"
-        folders=[kt,prior/"expanded-alignment/ko_guard",old21/"word-alignment-v21/ko",old23/"multi-v23/ko"]
-        if v25 or v26:
+        if v27:
             old24=source("gpt-sovits-s1-next-46107716436","27fc4a289f8a437665c9657e8d1743a0a4cf5979",320,"actual_cases")
-            folders.append(old24/"ko-factorial-v24/ko")
-        if v26:
-            old25=source("gpt-sovits-s1-next-46177409316","55c3297f81ae378064ff37a528d79c8061a41d79",192,"actual_cases")
-            folders.append(old25/"ko-factorial-v25/ko")
-        pairs=[p for folder in folders for p in json.loads((folder/"manifest.json").read_text())["pairs"]]
-        items=[r for p in pairs for r in (p["reference"],*p["targets"])]
-        prepare_ko(ko,8,2,revision="1fe937899f828af822293d05e086200946088bdf",split="train",
-            excluded_speakers=[p["speaker_id"] for p in pairs],excluded_texts=[r["text"] for r in items],excluded_hashes=[r["sha256"] for r in items])
-        assert len(json.loads((ko/"manifest.json").read_text())["pairs"])==8
-        report["corpus"]={"ko_test_speakers":8,"ko_fresh_relative_to_v17_v19_v23":True,"ko_source_split":"train","ko_sample_rate":16000,"pretraining_overlap":"unknown"}
-        report["corpus"]["ko_excludes_v24"]=v25 or v26
-        report["corpus"]["ko_excludes_v25"]=v26
-        if v26:report["corpus"]["quiet_challenge"]="attenuate only to -38 dBFS; not natural noise simulation"
-        report["arms"]=ARMS
-        per_seed=8*2*len(ARMS)
-        total_cases=2*per_seed
-        common=[sys.executable,"-u",str(ROOT/"tools/s1_s2_ko_factorial_v24.py"),"--ko-test",str(ko),"--profile",profile]
-        cmds=[common+["--weights",str(weights/f"gpu{i}"),"--output",str(OUT/f"gpu{i}"),"--seed",str((20261203 if v26 else 20261201 if v25 else 20261129)+i)] for i in range(2)]
+            replay_path=old24/"s1-next-result.json"
+            source_report=json.loads(replay_path.read_text())
+            assert report["checkpoint_sha256"]==source_report["checkpoint_sha256"]
+            ko=listen/"ko"
+            shutil.copytree(old24/"ko-factorial-v24/ko",ko)
+            assert len(json.loads((ko/"manifest.json").read_text())["pairs"])==8
+            report["corpus"]={"source":"V24 exact manifest","selected_per_seed":8,"retrospective":True}
+            ARMS=("native_replay","oracle_semantic")
+            report["arms"]=ARMS
+            per_seed=16
+            total_cases=32
+            common=[sys.executable,"-u",str(ROOT/"tools/s1_s2_ko_factorial_v24.py"),"--ko-test",str(ko),"--replay-result",str(replay_path)]
+            cmds=[common+["--weights",str(weights/f"gpu{i}"),"--output",str(OUT/f"gpu{i}"),"--seed",str(20261129+i)] for i in range(2)]
+        else:
+            from tools.s1_s2_ko_factorial_v24 import arms_for_profile
+            ARMS=arms_for_profile(profile)
+            old21=source("gpt-sovits-s1-next-45990209360","5dcabc1fecb748457022f93c1a9a80da6dcbaf92",144,"actual_cases")
+            old23=source("gpt-sovits-s1-next-46006831134","fd87872f858a8e26a2da85244ef1f1cdbb4df783",368,"actual_cases")
+            from tools.prepare_s1_korean_replay import prepare as prepare_ko
+            ko=listen/"ko"
+            folders=[kt,prior/"expanded-alignment/ko_guard",old21/"word-alignment-v21/ko",old23/"multi-v23/ko"]
+            if v25 or v26:
+                old24=source("gpt-sovits-s1-next-46107716436","27fc4a289f8a437665c9657e8d1743a0a4cf5979",320,"actual_cases")
+                folders.append(old24/"ko-factorial-v24/ko")
+            if v26:
+                old25=source("gpt-sovits-s1-next-46177409316","55c3297f81ae378064ff37a528d79c8061a41d79",192,"actual_cases")
+                folders.append(old25/"ko-factorial-v25/ko")
+            pairs=[p for folder in folders for p in json.loads((folder/"manifest.json").read_text())["pairs"]]
+            items=[r for p in pairs for r in (p["reference"],*p["targets"])]
+            prepare_ko(ko,8,2,revision="1fe937899f828af822293d05e086200946088bdf",split="train",
+                excluded_speakers=[p["speaker_id"] for p in pairs],excluded_texts=[r["text"] for r in items],excluded_hashes=[r["sha256"] for r in items])
+            assert len(json.loads((ko/"manifest.json").read_text())["pairs"])==8
+            report["corpus"]={"ko_test_speakers":8,"ko_fresh_relative_to_v17_v19_v23":True,"ko_source_split":"train","ko_sample_rate":16000,"pretraining_overlap":"unknown"}
+            report["corpus"]["ko_excludes_v24"]=v25 or v26
+            report["corpus"]["ko_excludes_v25"]=v26
+            if v26:report["corpus"]["quiet_challenge"]="attenuate only to -38 dBFS; not natural noise simulation"
+            report["arms"]=ARMS
+            per_seed=8*2*len(ARMS)
+            total_cases=2*per_seed
+            common=[sys.executable,"-u",str(ROOT/"tools/s1_s2_ko_factorial_v24.py"),"--ko-test",str(ko),"--profile",profile]
+            cmds=[common+["--weights",str(weights/f"gpu{i}"),"--output",str(OUT/f"gpu{i}"),"--seed",str((20261203 if v26 else 20261201 if v25 else 20261129)+i)] for i in range(2)]
         report["stage"]="dual_track"
         run_workers(cmds,[dict(env,CUDA_VISIBLE_DEVICES=str(i)) for i in range(2)],["eval0","eval1"],report)
         reps=[json.loads((OUT/f"gpu{i}"/"metrics.json").read_text()) for i in range(2)]
@@ -109,12 +126,22 @@ def main():
         report["actual_cases"]=sum(len(r["rows"]) for r in reps)
         report["expected_cases"]=total_cases
         assert report["actual_cases"]==total_cases
-        for r in reps:
-            for ri in range(1,9):
-                for ti in (1,2):
-                    rr=[x for x in r["rows"] if x["language"]=="ko" and x["reference_index"]==ri and x["target_index"]==ti]
-                    assert len(rr)==len(ARMS) and {x["arm"] for x in rr}==set(ARMS) and len({x["token_sha256"] for x in rr})==1
-        report["ko_fixed_token_parity"]=True
+        if v27:
+            from tools.s1_ko_replay_diagnostic import select
+            for r in reps:
+                expected={(old["reference_index"],old["target_index"],group) for old,group in select(source_report,r["seed"])}
+                for ri,ti,group in expected:
+                    rr=[x for x in r["rows"] if (x["reference_index"],x["target_index"],x["group"])==(ri,ti,group)]
+                    assert len(rr)==2 and {x["arm"] for x in rr}==set(ARMS)
+                    assert len({x["native_token_sha256"] for x in rr})==1
+            report["exact_native_replay"]=True
+        else:
+            for r in reps:
+                for ri in range(1,9):
+                    for ti in (1,2):
+                        rr=[x for x in r["rows"] if x["language"]=="ko" and x["reference_index"]==ri and x["target_index"]==ti]
+                        assert len(rr)==len(ARMS) and {x["arm"] for x in rr}==set(ARMS) and len({x["token_sha256"] for x in rr})==1
+            report["ko_fixed_token_parity"]=True
         def cases(m,lang):
             return [(ri,ti) for ri,p in enumerate(m["pairs"],1) for ti in (1,2)]
         report["stage"]="scoring"
@@ -159,11 +186,18 @@ def main():
                 for key in ("label","reference_index","text_index"):assert q[key]==ar[key]
                 # Existing speaker scorer emits positional scores only, in request order.
                 assert "speaker_cosine" in sr
+                if v27:assert ar["char_count"]==x["char_count"]
                 x.update(char_errors=ar["char_errors"],char_count=ar["char_count"],speaker_cosine=sr["speaker_cosine"])
             for i in range(2):
                 for arm in ARMS:
                     rr=[x for x in reps[i]["rows"] if x["language"]==lang and x["arm"]==arm]
-                    assert len(rr)==16
+                    assert len(rr)==(8 if v27 else 16)
+                    if v27:
+                        report["waveform_summary"][f"{lang}-seed{i}-{arm}"]=dict(cases=len(rr),
+                            cer=sum(x["char_errors"] for x in rr)/sum(x["char_count"] for x in rr),
+                            speaker_cosine=st.mean(x["speaker_cosine"] for x in rr),
+                            median_duration_ratio=st.median(x["duration_ratio"] for x in rr))
+                        continue
                     short=sum(x["duration_ratio"]<.5 for x in rr)
                     long=sum(x["duration_ratio"]>2 for x in rr)
                     pp=[x["periodicity"]["median_periodicity"] for x in rr if x["periodicity"]["median_periodicity"] is not None]
@@ -178,6 +212,20 @@ def main():
         report["score_backends"]={"asr":"ct2_cuda_float32","speaker":"cuda_fp32"}
         report["caveats"]="Fresh relative to listed Zeroth speaker/text/audio splits, historical pretraining overlap unknown. Fixed target and prompt semantic tokens; gain alters S2 reference acoustics only. Same per-case seed; noise scale differs in one V24 arm only. HF and periodicity are not listening scores. Eight speaker clusters; no deployment selection."
         if v26:report["caveats"]+=" V26 artificially attenuates clean/native references; no claim of natural quiet-reference or noise generalization. Compare quiet variants to quiet_raw and native cfg13 separately."
+        if v27:
+            report["caveats"]="Retrospective selected V24 cases; oracle target tokens are diagnostic, not deployable. Exact native token and duration parity required; CER replay may differ with ASR environment."
+            report["replay_summary"]={}
+            for group in ("failure","control"):
+                for arm in ARMS:
+                    rr=[x for r in reps for x in r["rows"] if x["group"]==group and x["arm"]==arm]
+                    assert len(rr)==8
+                    report["replay_summary"][group+"-"+arm]=dict(cases=len(rr),cer=sum(x["char_errors"] for x in rr)/sum(x["char_count"] for x in rr),
+                        original_cer=sum(x["original_char_errors"] for x in rr)/sum(x["char_count"] for x in rr),
+                        speaker_cosine=st.mean(x["speaker_cosine"] for x in rr),
+                        stop_reasons={reason:sum(x["stop_trace"]["stop_reason"]==reason for x in rr) for reason in sorted({x["stop_trace"]["stop_reason"] for x in rr})})
+            report["status"]="completed"
+            report["stage"]="finished"
+            return
         # Randomized filenames; retain answer key separately and exclude real/oracle.
         import random
         blind=listen/"blind-listening";blind.mkdir()
