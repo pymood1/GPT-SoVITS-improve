@@ -25,6 +25,18 @@ ARMS_V25={
  "gain16":ARMS["gain16"],
  "gain16late":ARMS["gain16late"],
 }
+# V26 candidate: preserve normal references; boost quiet ones by at most 6 dB.
+def adaptive_reference(raw, threshold_db=-36., max_boost_db=6., peak_limit=.98):
+    raw=np.asarray(raw)
+    if not raw.size or not np.isfinite(raw).all():
+        raise ValueError("Invalid reference")
+    rms=np.sqrt(np.mean(raw.astype(np.float64)**2))
+    if rms<=1e-12 or 20*np.log10(rms)>=threshold_db:
+        return raw,1.
+    peak=float(np.max(np.abs(raw)))
+    gain=max(1.,min(10**(max_boost_db/20),peak_limit/peak))
+    return (raw*gain).astype(raw.dtype),gain
+
 def arms_for_profile(profile):
     if profile=="public-ko-factorial-v24":return ARMS
     if profile=="public-ko-factorial-v25":return ARMS_V25
@@ -38,6 +50,15 @@ def selftest():
         a,b=ARMS_V25[raw],ARMS_V25[late]
         assert a[:4]==b[:4] and a[5]==b[5] and a[4]==(0.,1.) and b[4]==(.25,1.)
     assert ARMS_V25["cfg13late"][1] is None and ARMS_V25["gain13late"][1]==-23.
+    quiet=np.array([.01,-.01],dtype=np.float32)
+    normal=np.array([.1,-.1],dtype=np.float32)
+    boosted,gain=adaptive_reference(quiet)
+    assert np.isclose(gain,10**(.3)) and np.allclose(boosted,quiet*gain)
+    assert adaptive_reference(normal)[1]==1.
+    assert adaptive_reference(np.zeros(10))[1]==1.
+    transient=np.zeros(10000,dtype=np.float32);transient[0]=.9
+    assert np.max(np.abs(adaptive_reference(transient)[0]))<=.980001
+    assert adaptive_reference(np.array([.02,-.02]))[1]==1.
     from tools.s1_s2_cfm_midpoint import selftest as cfm_test
     cfm_test()
     print("V24 factorial and matched NFE controls passed")
