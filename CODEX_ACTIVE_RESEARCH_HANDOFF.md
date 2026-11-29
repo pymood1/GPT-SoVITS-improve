@@ -8,6 +8,12 @@
 
 ---
 
+## Current continuation checkpoint — 2026-11-29
+
+The older emotion/LoRA research below is historical context. For the active autonomous V2 track, read [V2_RELEASE_DECISION](research/V2_RELEASE_DECISION.md) first. Stable V1 remains on main; do not merge the research branch as a release. The public V26 quiet-reference GPU request (kernel 46255885879) was still queued at the last verified observation (14:18 UTC); observe existing kernel only. V27 bounded native/oracle replay launcher and previous V2 release evidence check passed CPU CI (46271943169, 46272266044); neither V27 nor practical V2 has GPU/listening validation. The next GPU decision depends on V26 terminal evidence and quota. Avoid increasing experiment count without a direct practical benefit. No private audio/transcripts in Git.
+
+Maintenance: GPU routing now has one source of truth at tools/s1_pilot_profiles.json, validated by tools/s1_pilot_registry.py. All 37 previously allowlisted profiles, source dependencies, launchers, and effective timeouts were migrated mechanically; no explicit GPU request was changed. CPU regression pending for this migration. Observation and recovery remain separate read-only routes. For future research, update the registry and one focused worker, not repeated workflow allowlists. Account usage/quota tool unavailable in this session; quota unknown.
+
 ## Development experiment harness
 
 The current fast iteration loop intentionally separates implementation from

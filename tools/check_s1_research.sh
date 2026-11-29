@@ -37,6 +37,7 @@ python tools/audit_s1_fixed_token_ceiling.py --selftest
 python tools/s1_native_stop_trace.py --selftest
 python tools/s1_ko_replay_diagnostic.py --selftest
 python tools/audit_s1_practical_release.py --selftest
+python tools/s1_pilot_registry.py
 python -m py_compile tools/s1_ko_replay_diagnostic.py
 
 python -m py_compile tools/s1_masked_refinement.py
