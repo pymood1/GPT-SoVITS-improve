@@ -140,6 +140,11 @@ def main(a):
             b=torch.as_tensor(b,device=device,dtype=torch.float32)[None]
             assert b.shape==(1,1024,x.size(1)) and not torch.count_nonzero(b)
             return p,x,b
+        if a.replay_result is not None:
+            from tools.s1_ko_replay_diagnostic import replay
+            result=replay(e,model,manifest,frontend,json.loads(a.replay_result.read_text()),a.seed,a.output)
+            (a.output/"metrics.json").write_text(json.dumps(result,allow_nan=False,indent=2))
+            return
         for ri,pair in enumerate(manifest["pairs"],1):
             ref,rx,rb=frontend(pair["reference"])
             raw,rs=sf.read(ref,dtype="float32")
@@ -207,6 +212,7 @@ if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--selftest",action="store_true")
     for k in ("ko-test","weights","output"):p.add_argument("--"+k,type=Path)
     p.add_argument("--profile",choices=("public-ko-factorial-v24","public-ko-factorial-v25","public-ko-factorial-v26"),default="public-ko-factorial-v24")
+    p.add_argument("--replay-result",type=Path,help="Opt-in V24 retrospective native/oracle diagnosis")
     p.add_argument("--seed",type=int,default=20261129);a=p.parse_args()
     if a.selftest:selftest()
     else:main(a)
