@@ -34,6 +34,7 @@ PYTHONPATH=.:GPT_SoVITS python tools/s1_rank_adaptive_ffn.py
 python -m py_compile tools/analyze_s1_s2_screening.py
 python tools/analyze_s1_s2_screening.py --selftest
 python tools/audit_s1_fixed_token_ceiling.py --selftest
+python tools/s1_native_stop_trace.py --selftest
 
 python -m py_compile tools/s1_masked_refinement.py
 PYTHONPATH=. python tools/s1_masked_refinement.py
