@@ -12,6 +12,8 @@
 
 **Training design freeze:** user explicitly requested sufficient design before GPU learning. Read [S1_TRAINING_DESIGN_FREEZE](research/S1_TRAINING_DESIGN_FREEZE.md) first. V28 stock S1 beats eos4 (CER 4.04% vs 8.68%, severe short 0 vs 1, SV .8501 vs .8301). Archive eos4; no new GPU training request. Implement and verify CPU/data/teacher parity gates before training and ask for progression authorization. Separate stock fine-tune from incremental new architecture. Keep main/V1 unchanged.
 
+Synthetic supervision extension: see [design](research/S1_SYNTHETIC_SEMANTIC_DATA_DESIGN.md) and [implementation status](research/S1_SYNTHETIC_IMPLEMENTATION_STATUS.md). First CPU schema/loss/trace adapter implemented. Real inventory, pinned loader, batch writer, mixed trainer and real quality checks are still pending; no GPU request.
+
 ## Historical continuation checkpoint — 2026-11-29
 
 The older emotion/LoRA research below is historical context. For the active autonomous V2 track, read [V2_RELEASE_DECISION](research/V2_RELEASE_DECISION.md) first. Stable V1 remains on main; do not merge the research branch as a release. The public V26 quiet-reference GPU request (kernel 46255885879) completed and was recovered (observer job 141398497585); see V2_RELEASE_DECISION.md for paired analysis. Do not resubmit V26. V27 bounded native/oracle replay launcher and previous V2 release evidence check passed CPU CI (46271943169, 46272266044); neither V27 nor practical V2 has GPU/listening validation. The next GPU decision depends on V26 terminal evidence and quota. Avoid increasing experiment count without a direct practical benefit. No private audio/transcripts in Git.

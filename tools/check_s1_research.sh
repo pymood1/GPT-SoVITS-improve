@@ -47,3 +47,6 @@ PYTHONPATH=. python tools/s1_masked_refinement.py
 
 python -m py_compile tools/s1_stock_ab_v28.py tools/kaggle_s1_s2_ko_factorial_v24.py tools/s1_s2_ko_factorial_v24.py
 PYTHONPATH=. python tools/s1_stock_ab_v28.py --selftest
+
+python -m py_compile tools/s1_synthetic_dataset.py
+PYTHONPATH=.:GPT_SoVITS python tools/s1_synthetic_dataset.py
