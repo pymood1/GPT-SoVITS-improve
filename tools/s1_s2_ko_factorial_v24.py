@@ -127,7 +127,8 @@ def main(a):
         assert sum(named[n].numel() for n in state)==26118656
         for n,p in state.items():
             assert p.dtype==torch.float32 and p.shape==named[n].shape
-            named[n].copy_(p)
+            if not a.stock_ab:
+                named[n].copy_(p)
         e.text_preprocessor.multilingual_bert=None
         manifest=json.loads((a.ko_test/"manifest.json").read_text())
         def frontend(r):
@@ -140,6 +141,11 @@ def main(a):
             b=torch.as_tensor(b,device=device,dtype=torch.float32)[None]
             assert b.shape==(1,1024,x.size(1)) and not torch.count_nonzero(b)
             return p,x,b
+        if a.stock_ab:
+            from tools.s1_stock_ab_v28 import compare
+            result=compare(e,model,manifest,frontend,json.loads(a.replay_result.read_text()),a.seed,a.output,state)
+            (a.output/"metrics.json").write_text(json.dumps(result,allow_nan=False,indent=2))
+            return
         if a.replay_result is not None:
             from tools.s1_ko_replay_diagnostic import replay
             result=replay(e,model,manifest,frontend,json.loads(a.replay_result.read_text()),a.seed,a.output)
@@ -212,6 +218,7 @@ if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument("--selftest",action="store_true")
     for k in ("ko-test","weights","output"):p.add_argument("--"+k,type=Path)
     p.add_argument("--profile",choices=("public-ko-factorial-v24","public-ko-factorial-v25","public-ko-factorial-v26"),default="public-ko-factorial-v24")
+    p.add_argument("--stock-ab",action="store_true")
     p.add_argument("--replay-result",type=Path,help="Opt-in V24 retrospective native/oracle diagnosis")
     p.add_argument("--seed",type=int,default=20261129);a=p.parse_args()
     if a.selftest:selftest()

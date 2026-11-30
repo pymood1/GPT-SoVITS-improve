@@ -44,3 +44,6 @@ python -m py_compile tools/s1_ko_replay_diagnostic.py
 
 python -m py_compile tools/s1_masked_refinement.py
 PYTHONPATH=. python tools/s1_masked_refinement.py
+
+python -m py_compile tools/s1_stock_ab_v28.py tools/kaggle_s1_s2_ko_factorial_v24.py tools/s1_s2_ko_factorial_v24.py
+python tools/s1_stock_ab_v28.py --selftest

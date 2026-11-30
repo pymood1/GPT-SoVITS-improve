@@ -9,7 +9,8 @@ def main():
     start=time.monotonic()
     OUT.mkdir(parents=True,exist_ok=False)
     profile=REQUEST["profile"]
-    assert profile in ("public-ko-factorial-v24","public-ko-factorial-v25","public-ko-factorial-v26","public-ko-replay-v27")
+    assert profile in ("public-ko-factorial-v24","public-ko-factorial-v25","public-ko-factorial-v26","public-ko-replay-v27","public-ko-stock-ab-v28")
+    v28=profile=="public-ko-stock-ab-v28"
     v27=profile=="public-ko-replay-v27"
     v26=profile=="public-ko-factorial-v26"
     v25=profile=="public-ko-factorial-v25"
@@ -56,7 +57,7 @@ def main():
         report["stage"]="control_assets"
         from huggingface_hub import HfApi,hf_hub_download
         remote="lj1995/GPT-SoVITS"
-        revision="8f8857563c040d542de108a2c18b0425abd6c9c5" if v27 else HfApi().model_info(remote).sha
+        revision="8f8857563c040d542de108a2c18b0425abd6c9c5" if (v27 or v28) else HfApi().model_info(remote).sha
         report["control_asset_revision"]=revision
         pretrained=ROOT/"GPT_SoVITS/pretrained_models"
         for relative in ("v2Pro/s2Gv2ProPlus.pth","sv/pretrained_eres2netv2w24s4ep4.ckpt"):
@@ -75,7 +76,7 @@ def main():
         run_workers=runner.run_workers
         error_signature=runner.error_signature
         runner.ensure_frontend_resources(env)
-        if v27:
+        if v27 or v28:
             old24=source("gpt-sovits-s1-next-46107716436","27fc4a289f8a437665c9657e8d1743a0a4cf5979",320,"actual_cases")
             replay_path=old24/"s1-next-result.json"
             source_report=json.loads(replay_path.read_text())
@@ -89,6 +90,13 @@ def main():
             per_seed=16
             total_cases=32
             common=[sys.executable,"-u",str(ROOT/"tools/s1_s2_ko_factorial_v24.py"),"--ko-test",str(ko),"--replay-result",str(replay_path)]
+            if v28:
+                from tools.s1_stock_ab_v28 import ARMS
+                report["corpus"]={"source":"V24 exact manifest","all_cases":True,"retrospective":True}
+                report["arms"]=ARMS
+                per_seed=16*len(ARMS)
+                total_cases=2*per_seed
+                common+=["--stock-ab"]
             cmds=[common+["--weights",str(weights/f"gpu{i}"),"--output",str(OUT/f"gpu{i}"),"--seed",str(20261129+i)] for i in range(2)]
         else:
             from tools.s1_s2_ko_factorial_v24 import arms_for_profile
@@ -126,7 +134,11 @@ def main():
         report["actual_cases"]=sum(len(r["rows"]) for r in reps)
         report["expected_cases"]=total_cases
         assert report["actual_cases"]==total_cases
-        if v27:
+        if v28:
+            from tools.s1_stock_ab_v28 import validate_grid
+            for r in reps:validate_grid(r["rows"],source_report,r["seed"])
+            report["exact_eos4_replay"]=True
+        elif v27:
             from tools.s1_ko_replay_diagnostic import select
             for r in reps:
                 expected={(old["reference_index"],old["target_index"],group) for old,group in select(source_report,r["seed"])}
@@ -186,13 +198,13 @@ def main():
                 for key in ("label","reference_index","text_index"):assert q[key]==ar[key]
                 # Existing speaker scorer emits positional scores only, in request order.
                 assert "speaker_cosine" in sr
-                if v27:assert ar["char_count"]==x["char_count"]
+                if v27 or v28:assert ar["char_count"]==x["char_count"]
                 x.update(char_errors=ar["char_errors"],char_count=ar["char_count"],speaker_cosine=sr["speaker_cosine"])
             for i in range(2):
                 for arm in ARMS:
                     rr=[x for x in reps[i]["rows"] if x["language"]==lang and x["arm"]==arm]
                     assert len(rr)==(8 if v27 else 16)
-                    if v27:
+                    if v27 or v28:
                         report["waveform_summary"][f"{lang}-seed{i}-{arm}"]=dict(cases=len(rr),
                             cer=sum(x["char_errors"] for x in rr)/sum(x["char_count"] for x in rr),
                             speaker_cosine=st.mean(x["speaker_cosine"] for x in rr),
@@ -212,6 +224,10 @@ def main():
         report["score_backends"]={"asr":"ct2_cuda_float32","speaker":"cuda_fp32"}
         report["caveats"]="Fresh relative to listed Zeroth speaker/text/audio splits, historical pretraining overlap unknown. Fixed target and prompt semantic tokens; gain alters S2 reference acoustics only. Same per-case seed; noise scale differs in one V24 arm only. HF and periodicity are not listening scores. Eight speaker clusters; no deployment selection."
         if v26:report["caveats"]+=" V26 artificially attenuates clean/native references; no claim of natural quiet-reference or noise generalization. Compare quiet variants to quiet_raw and native cfg13 separately."
+        if v28:
+            from tools.s1_stock_ab_v28 import summarize
+            report["stock_ab_summary"]=summarize(reps)
+            report["caveats"]="All 32 V24 seed/cases, retrospective; public S2 checkpoint fixed, gain is candidate conditioning only, not private V1 or S2 weight improvement. No oracle inference, no training; single ASR/SV screen."
         if v27:
             report["caveats"]="Retrospective selected V24 cases; oracle target tokens are diagnostic, not deployable. Exact native token and duration parity required; CER replay may differ with ASR environment."
             report["replay_summary"]={}

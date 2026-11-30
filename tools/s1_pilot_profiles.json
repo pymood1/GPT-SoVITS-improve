@@ -306,5 +306,14 @@
       "pymood1/gpt-sovits-s1-next-46107716436"
     ],
     "analysis": null
+  },
+  "public-ko-stock-ab-v28": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_s2_ko_factorial_v24.py",
+    "timeout_seconds": 5400,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
   }
 }
