@@ -56,3 +56,7 @@ Proposed practical screen vs stock (paired same public S2): no new severe short 
 ## 8. Execution state and next required work
 
 Design frozen for review; no GPU training submission now. First implement real manifest inventory and contract tests, masked CE/KD and model-specific parity checks, architecture mirror if pursued. Then publish CPU results and actual sample counts, update protocol before GPU. No use of existing V28 cases as new blind test. User authorization and verified Kaggle quota required prior to training. Existing main, private V1, eos4 artifacts unchanged. Do not overwrite historical checkpoints or copy private audio to Git.
+
+## 9. Synthetic supervision extension
+
+User proposed using stock S1v3 to generate text-to-semantic labels for S1 Next. Adopt [S1_SYNTHETIC_SEMANTIC_DATA_DESIGN](S1_SYNTHETIC_SEMANTIC_DATA_DESIGN.md) as a pretraining data expansion candidate. Keep real audio supervision and independent tests, use reference-conditioned teacher sequences, provenance, valid EOS and quality controls. Compare real-only vs mixed synthetic under matched token budgets. Design only; no GPU request.
