@@ -50,3 +50,5 @@ PYTHONPATH=. python tools/s1_stock_ab_v28.py --selftest
 
 python -m py_compile tools/s1_synthetic_dataset.py
 PYTHONPATH=.:GPT_SoVITS python tools/s1_synthetic_dataset.py
+
+python -m py_compile tools/kaggle_s1_synthetic_preflight.py tools/s1_synthetic_preflight.py

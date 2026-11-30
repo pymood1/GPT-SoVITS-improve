@@ -14,6 +14,8 @@
 
 Synthetic supervision extension: see [design](research/S1_SYNTHETIC_SEMANTIC_DATA_DESIGN.md) and [implementation status](research/S1_SYNTHETIC_IMPLEMENTATION_STATUS.md). First CPU schema/loss/trace adapter implemented. Real inventory, pinned loader, batch writer, mixed trainer and real quality checks are still pending; no GPU request.
 
+V29 bounded real-asset preflight implemented after CPU schema regression passed 46458623185; see [V29 preflight](research/V29_SYNTHETIC_PREFLIGHT.md). It does not train or approve labels. Full training gates remain in force. Existing workflow definitions retained after review.
+
 ## Historical continuation checkpoint — 2026-11-29
 
 The older emotion/LoRA research below is historical context. For the active autonomous V2 track, read [V2_RELEASE_DECISION](research/V2_RELEASE_DECISION.md) first. Stable V1 remains on main; do not merge the research branch as a release. The public V26 quiet-reference GPU request (kernel 46255885879) completed and was recovered (observer job 141398497585); see V2_RELEASE_DECISION.md for paired analysis. Do not resubmit V26. V27 bounded native/oracle replay launcher and previous V2 release evidence check passed CPU CI (46271943169, 46272266044); neither V27 nor practical V2 has GPU/listening validation. The next GPU decision depends on V26 terminal evidence and quota. Avoid increasing experiment count without a direct practical benefit. No private audio/transcripts in Git.

@@ -315,5 +315,14 @@
       "pymood1/gpt-sovits-s1-next-46107716436"
     ],
     "analysis": null
+  },
+  "public-ko-synthetic-preflight-v29": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_synthetic_preflight.py",
+    "timeout_seconds": 3600,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
   }
 }
