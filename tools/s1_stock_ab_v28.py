@@ -6,9 +6,7 @@ experimental S2 conditioning change, not a new S2 checkpoint. Research only.
 import argparse
 import hashlib
 import json
-import math
 import statistics
-from pathlib import Path
 
 ARMS = ("stock_raw", "stock_gain", "eos4_raw", "eos4_gain")
 
@@ -76,8 +74,11 @@ def compare(e, model, manifest, frontend, report, seed, output, state):
             boost = 1.
             if rms_db(raw) < -36.:
                 corrected, boost = level_match(raw, target_db=-23., max_gain=8.)
-                gain_path = output / f"conditioning-{ri:02}.wav"
-                sf.write(gain_path, corrected, sr, subtype="FLOAT")
+                if boost > 1.:
+                    gain_path = output / f"conditioning-{ri:02}.wav"
+                    sf.write(gain_path, corrected, sr, subtype="FLOAT")
+                else:
+                    gain_path, boost = ref, 1.
             else:
                 gain_path = ref
             e.set_ref_audio(str(ref))
