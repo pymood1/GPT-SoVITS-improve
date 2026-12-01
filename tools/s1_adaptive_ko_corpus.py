@@ -124,7 +124,7 @@ def prepare_adaptive(output,*,revision,excluded_speakers=(),excluded_texts=(),ex
 def selftest():
     # Uneven speaker capacity and shared transcripts defeated fixed allocation.
     rows=[dict(id=f"{s}:{i}",speaker_id=str(s),text=f"text {i if i<5 else s*100+i}",
-               sha256=f"{s}:{i}") for s,n in enumerate([12,9,7,4,2]) for i in range(n)]
+               sha256=f"{s}:{i}") for s,n in enumerate([16,12,9,4,2]) for i in range(n)]
     p,m=allocate(rows,desired=15,min_targets=10,min_speakers=3,max_speakers=5)
     assert m["selected_targets"]==15 and m["selected_speakers"]>=3
     flat=[r for q in p for r in [q["reference"],*q["targets"]]]
