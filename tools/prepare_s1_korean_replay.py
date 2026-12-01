@@ -55,7 +55,7 @@ def prepare(output,speakers,targets,*,revision,excluded_speakers=(),excluded_tex
         for batch in parquet.iter_batches(batch_size=16,columns=["id","speaker_id","text","audio"]):
             for r in batch.to_pylist():
                 sid=str(r["speaker_id"])
-                if sid in blocked_speakers or counts.get(sid,0)>=16 or normalize(r["text"]) in blocked_texts:continue
+                if sid in blocked_speakers or counts.get(sid,0)>=max(16,2*(targets+1)) or normalize(r["text"]) in blocked_texts:continue
                 raw=r["audio"]["bytes"]
                 if not raw:continue
                 x,sr=sf.read(io.BytesIO(raw),dtype="float32")

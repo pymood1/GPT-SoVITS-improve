@@ -52,3 +52,6 @@ python -m py_compile tools/s1_synthetic_dataset.py
 PYTHONPATH=.:GPT_SoVITS python tools/s1_synthetic_dataset.py
 
 python -m py_compile tools/kaggle_s1_synthetic_preflight.py tools/s1_synthetic_preflight.py
+
+python -m py_compile tools/kaggle_s1_synthetic_mixed_v30.py tools/s1_synthetic_mixed_v30.py
+PYTHONPATH=.:GPT_SoVITS python tools/s1_synthetic_mixed_v30.py --selftest
