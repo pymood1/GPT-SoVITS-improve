@@ -55,3 +55,6 @@ python -m py_compile tools/kaggle_s1_synthetic_preflight.py tools/s1_synthetic_p
 
 python -m py_compile tools/kaggle_s1_synthetic_mixed_v30.py tools/s1_synthetic_mixed_v30.py
 PYTHONPATH=.:GPT_SoVITS python tools/s1_synthetic_mixed_v30.py --selftest
+
+python -m py_compile tools/s1_adaptive_ko_corpus.py
+PYTHONPATH=. python tools/s1_adaptive_ko_corpus.py

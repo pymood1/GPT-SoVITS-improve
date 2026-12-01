@@ -33,12 +33,12 @@ def metric(rows):
                 sv=statistics.mean(r["speaker_cosine"] for r in rows))
 
 
-def quality_gate(generated,rows):
+def quality_gate(generated,rows,expected=1000):
     attempts=sum(g["attempts"] for g in generated)
     accepted=sum(g["accepted"] for g in generated)
     m=metric(rows)
     # Provisional pilot-only sample gate; not individual quality approval.
-    passed=(attempts==1000 and accepted/attempts>=MIN_ACCEPT and len(rows)==32
+    passed=(400<=expected<=1000 and attempts==expected and accepted/attempts>=MIN_ACCEPT and len(rows)==32
             and m["cer"]<=.10 and m["sv"]>=.78
             and all(r["char_errors"]/r["char_count"]<.5 for r in rows)
             and all(g["audit_severe_short"]==0 and g["audit_severe_long"]==0 for g in generated))
@@ -132,7 +132,7 @@ def add_sample(req,ref,text,path,label):
 def gen_stage(e,a,assets):
     a.output.mkdir(parents=True,exist_ok=False)
     refs,targets=inventory(a.train,a.heldout,assets)
-    assert len(refs)==50 and len(targets)==1000
+    assert 20<=len(refs)<=50 and 400<=len(targets)<=1000
     items=raw_items(a.train)
     subset=targets[a.shard::2]
     # Stratified by reference/target ordering: one sample per interval.
@@ -249,7 +249,8 @@ def train_stage(e,a,assets):
     for i in range(2):
         path=a.output.parent/f"gpu{i}"/"rows.jsonl"
         rows.extend(json.loads(line) for line in path.read_text().splitlines())
-    assert len(rows)==1000 and len({r["target_text_sha256"] for r in rows})==1000
+    expected=sum(len(p["targets"]) for p in json.loads((a.train/"manifest.json").read_text())["pairs"])
+    assert 400<=expected<=1000 and len(rows)==expected and len({r["target_text_sha256"] for r in rows})==expected
     assert all(r["assets"]==assets for r in rows)
     model=e.t2s_model.model
     device=e.configs.device

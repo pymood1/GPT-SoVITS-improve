@@ -79,12 +79,17 @@ def main():
         hold=[prior/"expanded-alignment/ko_guard",old24/"ko-factorial-v24/ko"]
         revision=json.loads((kt/"manifest.json").read_text())["revision"]
         report["stage"]="corpus"
-        fresh=listen/"train"
-        prepare(fresh,50,20,revision=revision,**exclusions(hold+[kt]))
+        from tools.s1_adaptive_ko_corpus import prepare_adaptive
         valid=listen/"validation"
-        prepare(valid,16,3,revision=revision,**exclusions(hold+[kt,fresh]))
+        prepare(valid,16,3,revision=revision,**exclusions(hold+[kt]))
         hold.append(valid)
-        report["corpus"]={"train_speakers":50,"train_targets":1000,"validation_speakers":16,"validation_targets":48,
+        fresh=listen/"train"
+        inventory_path=listen/"corpus-inventory.json"
+        try:
+            inv=prepare_adaptive(fresh,revision=revision,report_path=inventory_path,**exclusions(hold+[kt]))
+        finally:
+            if inventory_path.exists():report["corpus_inventory"]=json.loads(inventory_path.read_text())
+        report["corpus"]={"train_speakers":inv["selected_speakers"],"train_targets":inv["selected_targets"],"allocation":inv,"validation_speakers":16,"validation_targets":48,
             "historical_guard_speakers":10,"locked_test":False,"language":"ko","same_text_real_pseudo":True}
         common=[sys.executable,"-u",str(ROOT/"tools/s1_synthetic_mixed_v30.py"),"--train",str(fresh),"--validation",str(valid),
                 "--heldout",*map(str,hold),"--frontend-revision",REQUEST["code_sha"]]
@@ -98,8 +103,8 @@ def main():
         assert generated[0]["assets"]==generated[1]["assets"]
         report["generation"]=generated
         report["actual_cases"]=sum(g["attempts"] for g in generated)
-        report["expected_cases"]=1000
-        assert report["actual_cases"]==1000
+        report["expected_cases"]=inv["selected_targets"]
+        assert report["actual_cases"]==report["expected_cases"]
         report["cfm_synthesis_performed"]=True
         report["stage"]="quality_screen"
         import site
@@ -130,7 +135,7 @@ def main():
                     char_errors=x["char_errors"],char_count=x["char_count"],speaker_cosine=y["speaker_cosine"]))
             return rows
         audit=score("audit")
-        gate=quality_gate(generated,audit)
+        gate=quality_gate(generated,audit,expected=inv["selected_targets"])
         report["audit"]=gate
         if gate["passed"]:
             report["stage"]="training"
