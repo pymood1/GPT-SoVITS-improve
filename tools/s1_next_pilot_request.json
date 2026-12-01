@@ -1,5 +1,6 @@
 {
-  "code_sha": "d77f2f4971c3e72f98707b14cb4aa35416c8382c",
-  "profile": "public-ko-synthetic-scale-v31-retry",
-  "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429"
+  "code_sha": "936a4d3006634103956617a553ff04d04e39fbd3",
+  "profile": "public-ko-v31-audit-recover",
+  "source_kernel": "pymood1/gpt-sovits-s1-next-46639424243",
+  "expected_result_sha": "d77f2f4971c3e72f98707b14cb4aa35416c8382c"
 }
