@@ -32,7 +32,7 @@ def select_text(rows,blocked,limit=9000):
     bins=[[],[],[]]
     for sid,t in rows:
         t=t.strip();n=normalize(t)
-        if not 9<=len(n)<=75 or n in seen or not re.fullmatch(r"[가-힣ㄱ-ㅎㅏ-ㅣ0-9 .,!?…:;'\\"()·\-]+",t):continue
+        if not 9<=len(n)<=75 or n in seen or not re.fullmatch(r"[가-힣ㄱ-ㅎㅏ-ㅣ0-9 .,!?…:;()·-]+",t):continue
         if re.search(r"\d{5,}|\d{2,4}[- ]\d{3,4}[- ]\d{4}",t):continue
         if sum("가"<=c<="힣" for c in n)<.85*len(n):continue
         g=grams(n)
