@@ -61,3 +61,6 @@ PYTHONPATH=. python tools/s1_adaptive_ko_corpus.py
 
 python -m py_compile tools/s1_generalization_audit.py
 python tools/s1_generalization_audit.py --selftest
+
+python -m py_compile tools/s1_synthetic_scale_v31.py tools/kaggle_s1_synthetic_scale_v31.py
+PYTHONPATH=. python tools/s1_synthetic_scale_v31.py --selftest
