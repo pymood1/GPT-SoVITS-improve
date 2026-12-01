@@ -9,7 +9,7 @@ def main():
     start=time.monotonic()
     OUT.mkdir(parents=True,exist_ok=False)
     profile=REQUEST["profile"]
-    assert profile=="public-ko-synthetic-scale-v31"
+    assert profile=="public-ko-synthetic-scale-v31-retry"
     report["profile"]=profile
     listen=Path("/kaggle/working/s1-synthetic-v31")
     listen.mkdir()
@@ -74,14 +74,31 @@ def main():
         runner.ensure_frontend_resources(env)
         old24=source("gpt-sovits-s1-next-46107716436","27fc4a289f8a437665c9657e8d1743a0a4cf5979",320,"actual_cases")
         assert report["checkpoint_sha256"]==json.loads((old24/"s1-next-result.json").read_text())["checkpoint_sha256"]
-        from tools.s1_synthetic_scale_v31 import prepare_plan,scale_gate,old_rows
+        from tools.s1_synthetic_scale_v31 import prepare_plan,repair_plan,scale_gate,old_rows
         oldroot=source("gpt-sovits-s1-next-46582762591","0bf6dce581ab6d688eecdfa22b3a837a779ac279",1000,"actual_cases")
         old=oldroot/"s1-synthetic-v30"
         assert len(old_rows(old))==1000
         held=[prior/"expanded-alignment/ko_guard",old24/"ko-factorial-v24/ko",old/"validation"]
         report["stage"]="corpus"
         plan=listen/"new-text-plan.json"
-        meta=prepare_plan(old,held,plan);report["text_inventory"]=meta
+        # The previous notebook completed at platform level and saved the plan,
+        # although the research result failed before generation.
+        candidates=[p for p in Path("/kaggle/input").rglob("s1-next-result.json") if "gpt-sovits-s1-next-46604688078" in p.parts]
+        if len(candidates)==1:
+            previous=json.loads(candidates[0].read_text())
+            assert previous["code_sha"]=="43737deff4b3d62244217e475ee8070880186b0a" and previous["stage"]=="generation"
+            archived=candidates[0].parent/"s1-synthetic-v31/new-text-plan.json"
+        else:archived=None
+        if archived is not None and archived.is_file():
+            raw=json.loads(archived.read_text())
+            assert raw["meta"]==previous["text_inventory"]
+            report["reused_text_plan"]=True
+        else:
+            prepare_plan(old,held,plan);raw=json.loads(plan.read_text())
+            report["reused_text_plan"]=False
+        checked=repair_plan(raw,old,held)
+        plan.write_text(json.dumps(checked,ensure_ascii=False))
+        meta=checked["meta"];report["text_inventory"]=meta
         if meta["selected"]<2000:
             report["status"]="completed";report["stage"]="finished";report["training_blocked"]="Insufficient distinct licensed new text"
             return

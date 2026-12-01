@@ -343,5 +343,16 @@
       "pymood1/gpt-sovits-s1-next-46582762591"
     ],
     "analysis": null
+  },
+  "public-ko-synthetic-scale-v31-retry": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_synthetic_scale_v31.py",
+    "timeout_seconds": 10800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46107716436",
+      "pymood1/gpt-sovits-s1-next-46582762591",
+      "pymood1/gpt-sovits-s1-next-46604688078"
+    ],
+    "analysis": null
   }
 }
