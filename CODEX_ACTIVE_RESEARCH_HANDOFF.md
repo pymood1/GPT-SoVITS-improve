@@ -18,6 +18,8 @@ V29 bounded real-asset preflight implemented after CPU schema regression passed 
 
 V29 real preflight passed (46459491732), 24/24 aligned, max native logit error 1.1444e-5. User prefers one allocation: [V30 staged pilot](research/V30_SINGLE_JOB_PILOT.md) generates 1000 pseudo labels, gates automatic quality, then trains matched small head-only controls and scores fresh validation; no new full architecture or release claim.
 
+V30 succeeded (46582762591), mixed CER 5.20% vs stock 5.61% and real 5.96%, 1000/1000 structural generation. User requests generalization evaluation and **preflight only** for 10k; see [audit and scale preflight](research/V30_GENERALIZATION_AND_SCALE_PREFLIGHT.md). No 10k generation/training authorized. Read-only recovery only; current corpus has 2461 eligible unique texts.
+
 ## Historical continuation checkpoint — 2026-11-29
 
 The older emotion/LoRA research below is historical context. For the active autonomous V2 track, read [V2_RELEASE_DECISION](research/V2_RELEASE_DECISION.md) first. Stable V1 remains on main; do not merge the research branch as a release. The public V26 quiet-reference GPU request (kernel 46255885879) completed and was recovered (observer job 141398497585); see V2_RELEASE_DECISION.md for paired analysis. Do not resubmit V26. V27 bounded native/oracle replay launcher and previous V2 release evidence check passed CPU CI (46271943169, 46272266044); neither V27 nor practical V2 has GPU/listening validation. The next GPU decision depends on V26 terminal evidence and quota. Avoid increasing experiment count without a direct practical benefit. No private audio/transcripts in Git.

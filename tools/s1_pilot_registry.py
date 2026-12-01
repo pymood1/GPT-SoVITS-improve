@@ -42,6 +42,10 @@ def validate(req,parent):
     if profile=="public-fleurs-ko-observe":
         if set(req)!=common or not match(KERNEL,source):raise ValueError("Invalid observation")
         return True,False
+    if profile=="public-ko-v30-generalization-recover":
+        if set(req)!=common|{"expected_result_sha"} or source!="pymood1/gpt-sovits-s1-next-46582762591" or req.get("expected_result_sha")!="0bf6dce581ab6d688eecdfa22b3a837a779ac279":
+            raise ValueError("Invalid pinned V30 recovery")
+        return True,True
     if profile=="public-fleurs-ko-recover":
         if set(req)!=common|{"expected_result_sha"} or not match(KERNEL,source) or not match(SHA,req.get("expected_result_sha")):
             raise ValueError("Invalid recovery")
