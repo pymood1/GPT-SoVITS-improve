@@ -53,7 +53,14 @@ def compare_results(trained,rows):
     assert all(m["cases"]==48 for m in out.values())
     out["matched_token_budget"]=abs(trained[0]["tokens"]-trained[1]["tokens"])/max(1,trained[0]["tokens"])<=.02
     out["mixed_pseudo_fraction"]=trained[1]["pseudo_tokens"]/max(1,trained[1]["tokens"])
-    out["eligible_for_further_validation"]=bool(out["matched_token_budget"] and .45<=out["mixed_pseudo_fraction"]<=.55
+    base=trained[0]["lengths"]["stock"]
+    length_ok=True
+    for t in trained:
+        candidate=t["lengths"][t["arm"]]
+        for key in ("short_cases","long_cases","cap_cases"):
+            length_ok=length_ok and set(candidate[key])<=set(base[key])
+    out["no_new_length_failures"]=length_ok
+    out["eligible_for_further_validation"]=bool(length_ok and out["matched_token_budget"] and .45<=out["mixed_pseudo_fraction"]<=.55
         and all(t["guard_pass"] for t in trained) and out["mixed"]["cer"]<=out["stock"]["cer"]+.005
         and out["mixed"]["sv"]>=out["stock"]["sv"]-.005
         and out["mixed"]["cer"]<=out["real"]["cer"] and out["mixed"]["sv"]>=out["real"]["sv"]-.005)
@@ -251,6 +258,8 @@ def train_stage(e,a,assets):
     arm="real" if a.shard==0 else "mixed"
     selected,count=schedule(rows,a.shard==1,20261201)
     valid=validation_rows(e,a,assets)
+    initial=guard(model,head,valid[:4],device)
+    assert abs(initial["ce_ratio"]-1.)<1e-6 and abs(initial["kl"])<1e-5 and initial["top1_agreement"]==1.
     opt=torch.optim.AdamW(head.parameters(),lr=2e-6,weight_decay=.01)
     total=updates=pending=pseudo=0
     opt.zero_grad(set_to_none=True)
@@ -285,7 +294,9 @@ def train_stage(e,a,assets):
                 lengths.setdefault(label,[]).append(dict(ratio=dur/row["duration"],cap=trace["stop_reason"] not in ("eos_argmax_and_sample","eos_argmax_only","eos_sample_only")))
                 add_sample(req,row["ref"],row["target"],path,label)
             finally:model.ar_predict_layer=orig
-    length_summary={k:dict(short=sum(r["ratio"]<.5 for r in v),long=sum(r["ratio"]>2 for r in v),cap=sum(r["cap"] for r in v)) for k,v in lengths.items()}
+    length_summary={k:dict(short=sum(r["ratio"]<.5 for r in v),long=sum(r["ratio"]>2 for r in v),cap=sum(r["cap"] for r in v),
+        short_cases=[i for i,r in enumerate(v) if r["ratio"]<.5],
+        long_cases=[i for i,r in enumerate(v) if r["ratio"]>2],cap_cases=[i for i,r in enumerate(v) if r["cap"]]) for k,v in lengths.items()}
     (a.output/"validation-scoring.json").write_text(json.dumps(req,ensure_ascii=False))
     (a.output/"training.json").write_text(json.dumps(dict(arm=arm,tokens=total,pseudo_tokens=pseudo,updates=updates,
         guard_pass=passed,guard=metrics,lengths=length_summary,scope="output head only"),allow_nan=False))
@@ -317,7 +328,14 @@ def selftest():
     r=[dict(char_errors=0,char_count=10,speaker_cosine=.85)]*32
     assert quality_gate(g,r)["passed"]
     assert not quality_gate(g,[dict(r[0],char_errors=9)]+r[1:])["passed"]
-    print("V30 budget and fail-closed audit fixtures passed")
+    base=dict(short_cases=[],long_cases=[],cap_cases=[])
+    tr=[dict(arm="real",tokens=BUDGET,pseudo_tokens=0,guard_pass=True,lengths={"stock":base,"real":base}),
+        dict(arm="mixed",tokens=BUDGET,pseudo_tokens=BUDGET//2,guard_pass=True,lengths={"mixed":base})]
+    scores=[dict(label=a,char_errors=0,char_count=10,speaker_cosine=.85) for a in ("stock","real","mixed") for _ in range(48)]
+    assert compare_results(tr,scores)["eligible_for_further_validation"]
+    tr[1]["lengths"]["mixed"]=dict(base,short_cases=[0])
+    assert not compare_results(tr,scores)["eligible_for_further_validation"]
+    print("V30 budget, quality and paired length guard fixtures passed")
 
 
 if __name__=="__main__":
