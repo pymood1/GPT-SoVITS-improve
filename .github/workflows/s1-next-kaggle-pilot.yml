@@ -92,6 +92,19 @@ jobs:
               shutil.copyfile(p,root/name)
           PY
             python tools/s1_generalization_audit.py --recover-v30 --report "$RUNNER_TEMP/observe/s1-next-result.json" --request "$RUNNER_TEMP/observe/validation-request.json" --asr "$RUNNER_TEMP/observe/validation-asr.json" --sv "$RUNNER_TEMP/observe/validation-sv.json" --output "$RUNNER_TEMP/observe/generalization.json"
+          elif python -c 'import json; assert json.load(open("tools/s1_next_pilot_request.json"))["profile"]=="public-ko-v31-audit-recover"'; then
+            timeout 180 python - "$KERNEL" "$RUNNER_TEMP/observe" <<'PY'
+          import shutil,sys
+          from pathlib import Path
+          import kagglehub
+          root=Path(sys.argv[2]);paths={n:"s1-synthetic-v31-workers/"+n for n in ("stage-0-request.json","stage-0-asr.json","stage-0-sv.json")}
+          paths.update({f"gpu{i}.jsonl":f"s1-synthetic-v31/gpu{i}/stage-0-rows.jsonl" for i in range(2)})
+          for n,remote in paths.items():
+              p=Path(kagglehub.notebook_output_download(sys.argv[1]+"/versions/1",path=remote))
+              assert p.is_file() and 0<p.stat().st_size<20_000_000
+              shutil.copyfile(p,root/n)
+          PY
+            python tools/s1_v31_audit.py --root "$RUNNER_TEMP/observe"
           else
             python tools/analyze_s1_s2_screening.py --source "$RUNNER_TEMP/observe/s1-next-result.json" --output "$RUNNER_TEMP/observe/screening.json"
           fi
@@ -104,6 +117,7 @@ jobs:
             ${{ runner.temp }}/observe/s1-next-result.json
             ${{ runner.temp }}/observe/screening.json
             ${{ runner.temp }}/observe/generalization.json
+            ${{ runner.temp }}/observe/v31-audit.json
           if-no-files-found: ignore
           retention-days: 14
   pilot:

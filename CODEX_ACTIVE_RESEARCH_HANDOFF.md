@@ -24,6 +24,8 @@ User now authorizes expansion. [V31 staged scale](research/V31_STAGED_SCALE.md) 
 
 V31 first run 46604688078 failed at external target schema, no new rows/training; 9000 unique Tatoeba texts secured. Retry pins and repairs the archived plan, adds actual make_record fixture, distributes length bins across stages. See V31_STAGED_SCALE.md. No production change.
 
+V31 retry 46639424243 generated 2000 new rows, 1981 structurally valid, but 64-case audit CER 13.89%, SV .79267; no training. Recover archived diagnostics CPU-only, preserve gate and old models. See V31_STAGED_SCALE.md.
+
 ## Historical continuation checkpoint — 2026-11-29
 
 The older emotion/LoRA research below is historical context. For the active autonomous V2 track, read [V2_RELEASE_DECISION](research/V2_RELEASE_DECISION.md) first. Stable V1 remains on main; do not merge the research branch as a release. The public V26 quiet-reference GPU request (kernel 46255885879) completed and was recovered (observer job 141398497585); see V2_RELEASE_DECISION.md for paired analysis. Do not resubmit V26. V27 bounded native/oracle replay launcher and previous V2 release evidence check passed CPU CI (46271943169, 46272266044); neither V27 nor practical V2 has GPU/listening validation. The next GPU decision depends on V26 terminal evidence and quota. Avoid increasing experiment count without a direct practical benefit. No private audio/transcripts in Git.
