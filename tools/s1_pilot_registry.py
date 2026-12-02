@@ -46,6 +46,10 @@ def validate(req,parent):
         if set(req)!=common|{"expected_result_sha"} or source!="pymood1/gpt-sovits-s1-next-46582762591" or req.get("expected_result_sha")!="0bf6dce581ab6d688eecdfa22b3a837a779ac279":
             raise ValueError("Invalid pinned V30 recovery")
         return True,True
+    if profile=="public-ko-cv17-short-real-inventory-recover":
+        if set(req)!=common|{"expected_result_sha"} or source!="pymood1/gpt-sovits-s1-next-46639424243" or req.get("expected_result_sha")!="d77f2f4971c3e72f98707b14cb4aa35416c8382c":
+            raise ValueError("Invalid pinned CV17 inventory recovery")
+        return True,True
     if profile=="public-ko-short-real-inventory-recover":
         if set(req)!=common|{"expected_result_sha"} or source!="pymood1/gpt-sovits-s1-next-46639424243" or req.get("expected_result_sha")!="d77f2f4971c3e72f98707b14cb4aa35416c8382c":
             raise ValueError("Invalid pinned short-real inventory recovery")

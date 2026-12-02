@@ -73,3 +73,6 @@ python tools/s1_v31_ratio_calibration.py --selftest
 
 python -m py_compile tools/s1_short_real_inventory.py
 python tools/s1_short_real_inventory.py --selftest
+
+python -m py_compile tools/s1_cv17_short_real_inventory.py
+python tools/s1_cv17_short_real_inventory.py --selftest
