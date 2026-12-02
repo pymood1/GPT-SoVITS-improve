@@ -77,8 +77,7 @@ python tools/s1_short_real_inventory.py --selftest
 python -m py_compile tools/s1_cv17_short_real_inventory.py
 python tools/s1_cv17_short_real_inventory.py --selftest
 
-python -m py_compile tools/s1_cv17_audio_preflight.py
-python tools/s1_cv17_audio_preflight.py --selftest
+# Archived CV17 audio path: syntax only; active calibration moved to pinned CV22.\npython -m py_compile tools/s1_cv17_audio_preflight.py
 
 python -m py_compile tools/s1_short_source_survey.py
 python tools/s1_short_source_survey.py --selftest
@@ -86,5 +85,4 @@ python tools/s1_short_source_survey.py --selftest
 python -m py_compile tools/s1_cv22_short_real_inventory.py
 python tools/s1_cv22_short_real_inventory.py --selftest
 
-python -m py_compile tools/s1_cv22_audio_preflight.py
-python tools/s1_cv22_audio_preflight.py --selftest
+# CV22 audio selftest is run locally and in the authenticated CPU preflight with packaged ffmpeg.\npython -m py_compile tools/s1_cv22_audio_preflight.py

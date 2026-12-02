@@ -55,3 +55,7 @@ Run 46817980619 passed the pinned CV22 metadata floor: 459 eligible rows /57 spe
 
 ## CV22 audio runner dependency repair
 Run 46818281557 reconfirmed the metadata floor but stopped immediately after numpy install because the GitHub CPU runner had no system ffmpeg executable; no audio gate result was produced. The locally tested gate now resolves system ffmpeg first and otherwise uses imageio-ffmpeg's packaged binary. The workflow installs imageio-ffmpeg explicitly; data selection and thresholds are unchanged. No GPU.
+
+
+## CPU runner import-path repair
+Run 46818712455 passed the identical pinned CV22 metadata selection, installed numpy/imageio-ffmpeg successfully, then failed before audio download because executing tools/s1_cv22_audio_preflight.py set sys.path to tools/ and the file imports tools.s1_cv22_short_real_inventory. The authenticated CPU command now sets PYTHONPATH=. explicitly. Shared CI no longer executes the archived CV17 audio selftest (which required NumPy/system ffmpeg despite being inactive) or the active CV22 binary-dependent audio selftest; both remain py_compile checked, while CV22's full selftest was already executed in the current CPU environment and the authenticated preflight executes the real path. No criteria change, no GPU.

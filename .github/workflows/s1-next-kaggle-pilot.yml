@@ -173,7 +173,7 @@ jobs:
           PY
               then
                 python -m pip install --disable-pip-version-check numpy imageio-ffmpeg
-                timeout 900 python tools/s1_cv22_audio_preflight.py --root "$RUNNER_TEMP/observe"
+                PYTHONPATH=. timeout 900 python tools/s1_cv22_audio_preflight.py --root "$RUNNER_TEMP/observe"
               else
                 echo "CV22 metadata floor not met; audio preflight skipped"
               fi
