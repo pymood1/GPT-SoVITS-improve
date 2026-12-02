@@ -152,6 +152,17 @@ jobs:
               timeout 300 python tools/s1_short_real_inventory.py --root "$RUNNER_TEMP/observe"
             else
               timeout 180 python tools/s1_cv17_short_real_inventory.py --root "$RUNNER_TEMP/observe"
+              if python - "$RUNNER_TEMP/observe/cv17-short-summary.json" <<'PY'
+          import json,sys
+          sys.exit(0 if json.load(open(sys.argv[1]))["metadata_floor_met"] else 1)
+          PY
+              then
+                python -m pip install --disable-pip-version-check numpy
+                command -v ffmpeg >/dev/null
+                timeout 600 python tools/s1_cv17_audio_preflight.py --root "$RUNNER_TEMP/observe"
+              else
+                echo "CV17 metadata floor not met; audio preflight skipped"
+              fi
             fi
           else
             python tools/analyze_s1_s2_screening.py --source "$RUNNER_TEMP/observe/s1-next-result.json" --output "$RUNNER_TEMP/observe/screening.json"
@@ -169,6 +180,7 @@ jobs:
             ${{ runner.temp }}/observe/v31-ratio.json
             ${{ runner.temp }}/observe/short-real-summary.json
             ${{ runner.temp }}/observe/cv17-short-summary.json
+            ${{ runner.temp }}/observe/cv17-audio-summary.json
           if-no-files-found: ignore
           retention-days: 14
   pilot:

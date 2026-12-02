@@ -31,3 +31,7 @@ Read-only run 46816059124 scanned 1045 train/dev/test rows: 311 eligible, 35 spe
 
 ## Prepared CPU audio gate
 Prepared standalone Common Voice audio preflight before any GPU request. It downloads only selected pinned Korean audio tar shards, extracts selected clip basenames, decodes MP3 via ffmpeg to 16 kHz mono float32, checks metadata duration agreement, nonfinite/low RMS/low peak/clipping/mostly-silent failures and duplicate decoded PCM, then reapplies the same calibration/audit row, speaker and short-bin floors. It explicitly leaves frontend_phones_verified, ssl_tokens_verified and training_approved false. Local current-environment selftest used real ffmpeg MP3 encoding/decoding and passed normal audio, near-silent rejection, duplicate PCM and missing-audio fail-closed cases. This file is prepared only; workflow execution remains blocked until optimized metadata floor succeeds. No GPU work.
+
+
+## Combined CV17 CPU preflight
+The read-only CV17 inventory route now immediately runs the locally tested audio gate only when metadata_floor_met is true. It installs numpy, requires ffmpeg, downloads the pinned selected Common Voice Korean tar shards and emits only aggregate cv17-audio-summary.json. If metadata remains insufficient, audio download is skipped. This preserves the hard floor and avoids an extra action round-trip; still no Kaggle/GPU job.
