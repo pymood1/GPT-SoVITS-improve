@@ -22,7 +22,7 @@ def proxy(text):
     return '3-8' if len(s) <= 8 else ('9-12' if len(s) <= 12 else '13-20')
 
 
-def inventory(rows, blocked_speakers, blocked_texts, blocked_ids):
+def inventory(rows, blocked_speakers, blocked_texts, blocked_ids, training_speakers=()):
     """Count distinct text candidates, partition speakers and reserve disjoint texts.
 
     Syllable bins are deliberately only a proxy; actual phonemes, audio duration,
@@ -46,8 +46,10 @@ def inventory(rows, blocked_speakers, blocked_texts, blocked_ids):
         grouped[sid].setdefault(n, dict(id=item, speaker_id=sid, text=text, proxy_bin=b))
     # Stable partition: no speaker shared between calibration and audit.
     speakers = sorted(grouped)
-    random.Random(SEED).shuffle(speakers)
-    audit_sp = set(speakers[:max(1, len(speakers)//4)])
+    unseen = sorted(set(speakers)-set(training_speakers))
+    random.Random(SEED).shuffle(unseen)
+    # Reserve at least eight unseen speakers when available; never use old training speakers for audit.
+    audit_sp = set(unseen[:max(8, len(speakers)//4)])
     cal_sp = set(speakers)-audit_sp
     by_bin = defaultdict(set)
     for g in grouped.values():
@@ -77,8 +79,9 @@ def inventory(rows, blocked_speakers, blocked_texts, blocked_ids):
     audit, ab = choose(audit_sp, 50)
     cal, cb = choose(cal_sp, 150)
     assert not ({r['speaker_id'] for r in cal} & {r['speaker_id'] for r in audit})
+    assert not ({r['speaker_id'] for r in audit} & set(training_speakers))
     assert len(used) == len(cal)+len(audit)
-    summary = dict(scanned=scanned, candidate_speakers=len(speakers),
+    summary = dict(scanned=scanned, candidate_speakers=len(speakers), unseen_candidate_speakers=len(unseen),
         candidate_unique_by_syllable_bin={b:len(v) for b,v in by_bin.items()},
         calibration=dict(rows=len(cal),speakers=len({r['speaker_id'] for r in cal}),bins=cb),
         audit=dict(rows=len(audit),speakers=len({r['speaker_id'] for r in audit}),bins=ab),
@@ -89,23 +92,31 @@ def inventory(rows, blocked_speakers, blocked_texts, blocked_ids):
 
 
 def manifest_exclusions(paths, new_plan):
-    speakers, texts, ids = set(), set(), set()
+    speakers, training_speakers, texts, ids = set(), set(), set(), set()
     revision = None
+    # Historical V17 guard was copied from V15's Zeroth TEST paired corpus.
+    # Each pinned archive must match its own split; never treat a test row as train.
     for path, heldout in paths:
-        m=json.loads(Path(path).read_text())
-        if m['dataset'] != REPO or m['split'] != 'train':
-            raise ValueError('Unexpected corpus manifest')
+        path=Path(path)
+        m=json.loads(path.read_text())
+        expected_split='test' if path.name=='v17-guard.json' else 'train'
+        if m.get('dataset') != REPO or m.get('split') != expected_split:
+            raise ValueError(f'{path.name}: unexpected dataset/split; expected {REPO}/{expected_split}, got {m.get("dataset")}/{m.get("split")}')
         if revision is None: revision=m['revision']
-        if m['revision'] != revision: raise ValueError('Corpus revision mismatch')
+        if m['revision'] != revision: raise ValueError(f'{path.name}: corpus revision mismatch')
+        if not m['pairs']:raise ValueError(f'{path.name}: empty manifest')
         for pair in m['pairs']:
-            if heldout: speakers.add(str(pair['speaker_id']))
+            speaker=str(pair['speaker_id'])
+            (speakers if heldout else training_speakers).add(speaker)
             for r in [pair['reference'], *pair['targets']]:
+                if str(r['speaker_id'])!=speaker or not norm(r['text']):
+                    raise ValueError(f'{path.name}: malformed same-speaker pair')
                 texts.add(r['text']); ids.add(str(r['id']))
     p=json.loads(Path(new_plan).read_text())
     if p['meta']['revision']!='d55076aef5d04c4fc007b87bdc37a52a0b57ee50' or len(p['targets'])!=9000:
         raise ValueError('Unexpected V31 text plan')
     texts.update(r['text'] for r in p['targets'])
-    return revision, speakers, texts, ids
+    return revision, speakers, texts, ids, training_speakers
 
 
 def scan(revision):
@@ -141,7 +152,25 @@ def selftest():
     except ValueError:pass
     else:raise AssertionError('Duplicate ID accepted')
     assert proxy('12345') is None and proxy('한 글 문장')=='3-8'
-    print('Short-real metadata: 2000 rows, disjoint splits, exclusions, sparse/duplicate rejection passed')
+    # Exercise both historical manifest schemas and the complete exclusion path.
+    from tempfile import TemporaryDirectory
+    with TemporaryDirectory() as tmp:
+        root=Path(tmp);paths=[]
+        for name,split,held,speaker in [('v30-train.json','train',False,'1'),('v30-validation.json','train',True,'2'),('v17-train.json','train',False,'3'),('v17-guard.json','test',True,'4'),('v24-ko.json','train',True,'5')]:
+            ref=dict(id=name,speaker_id=speaker,text='참조 문장'+speaker)
+            target=dict(id=name+'-t',speaker_id=speaker,text='목표 문장'+speaker)
+            path=root/name;paths.append((path,held))
+            path.write_text(json.dumps(dict(dataset=REPO,split=split,revision='fixture',pairs=[dict(speaker_id=speaker,reference=ref,targets=[target])])))
+        plan=root/'v31-plan.json';plan.write_text(json.dumps(dict(meta=dict(revision='d55076aef5d04c4fc007b87bdc37a52a0b57ee50'),targets=[dict(text='새 문장'+str(i)) for i in range(9000)])))
+        rev,held,text,ids,trained=manifest_exclusions(paths,plan)
+        assert rev=='fixture' and held=={'2','4','5'} and trained=={'1','3'} and len(ids)==10 and len(text)==9010
+        _,cal,audit=inventory(rows,held,text,ids,trained)
+        assert not ({r['speaker_id'] for r in audit}&trained)
+        p=paths[3][0];m=json.loads(p.read_text());m['split']='train';p.write_text(json.dumps(m))
+        try:manifest_exclusions(paths,plan)
+        except ValueError as e:assert 'v17-guard.json' in str(e)
+        else:raise AssertionError('Wrong historical split accepted')
+    print('Short-real metadata: 2000 rows, historical train/test schemas, exclusions, unseen audit, sparse/duplicate rejection passed')
 
 
 if __name__=='__main__':
@@ -151,8 +180,8 @@ if __name__=='__main__':
         root=a.root
         paths=[(root/'v30-train.json',False),(root/'v30-validation.json',True),(root/'v17-train.json',False),
                (root/'v17-guard.json',True),(root/'v24-ko.json',True)]
-        revision,sp,txt,ids=manifest_exclusions(paths,root/'v31-plan.json')
-        summary,cal,audit=inventory(scan(revision),sp,txt,ids)
+        revision,sp,txt,ids,train_sp=manifest_exclusions(paths,root/'v31-plan.json')
+        summary,cal,audit=inventory(scan(revision),sp,txt,ids,train_sp)
         summary['revision']=revision
         # Only aggregate counts are exported. Candidate records stay in runner temp.
         (root/'short-real-summary.json').write_text(json.dumps(summary,indent=2,allow_nan=False))

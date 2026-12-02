@@ -121,9 +121,10 @@ jobs:
               shutil.copyfile(p,root/f"old-gpu{i}.jsonl")
           PY
             python tools/s1_v31_ratio_calibration.py --root "$RUNNER_TEMP/observe"
+          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-short-real-inventory-recover")'; then
             # Private split identities require authenticated recovery, but only
             # public parquet metadata is scanned. No GPU submission.
-            python -m pip install --disable-pip-version-check pyarrow
+            python -m pip install --disable-pip-version-check pyarrow huggingface_hub fsspec
             timeout 180 python - "$RUNNER_TEMP/observe" <<'PY'
           import shutil,sys,json
           from pathlib import Path
