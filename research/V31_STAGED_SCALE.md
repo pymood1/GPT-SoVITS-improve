@@ -51,3 +51,7 @@ Run 46817609955: FLEURS is unsuitable as a short-real supplement (cal 3–8/9–
 
 ## CV22 metadata gate passed and CPU audio preflight prepared
 Run 46817980619 passed the pinned CV22 metadata floor: 459 eligible rows /57 speakers; selected calibration 260 rows/40 speakers (3–8=70, 9–12=65) and audit 97 rows/17 speakers (25/22), with no hard deficits. Prepared a CPU-only selected-audio gate: download only needed pinned ko train/dev/test tar shards, extract selected basenames, ffmpeg-decode to 16 kHz mono, require metadata duration agreement, finite/non-silent signal, no excessive clipping and no duplicate decoded PCM, then reapply the exact same row/speaker/short-bin floors after rejection. It leaves frontend_phones_verified/ssl_tokens_verified/training_approved false. Current-environment selftest passed actual MP3 encode/decode, near-silent rejection, duplicate PCM and missing-audio failure. No GPU.
+
+
+## CV22 audio runner dependency repair
+Run 46818281557 reconfirmed the metadata floor but stopped immediately after numpy install because the GitHub CPU runner had no system ffmpeg executable; no audio gate result was produced. The locally tested gate now resolves system ffmpeg first and otherwise uses imageio-ffmpeg's packaged binary. The workflow installs imageio-ffmpeg explicitly; data selection and thresholds are unchanged. No GPU.

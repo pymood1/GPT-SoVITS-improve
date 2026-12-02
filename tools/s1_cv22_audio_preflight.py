@@ -5,9 +5,16 @@ from pathlib import Path
 import numpy as np
 REPO="fsicoli/common_voice_22_0";REVISION="ae911de250fe9375d08e2daa2105b671d659d446"
 MINIMA={"cal_rows":200,"audit_rows":80,"cal_speakers":20,"audit_speakers":10,"cal_3-8":60,"cal_9-12":60,"audit_3-8":20,"audit_9-12":20}
+def ffmpeg_exe():
+    system=shutil.which("ffmpeg")
+    if system:return system
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception as exc:
+        raise RuntimeError("ffmpeg unavailable") from exc
 def decode_mp3(data):
-    if not shutil.which("ffmpeg"):raise RuntimeError("ffmpeg unavailable")
-    p=subprocess.run(["ffmpeg","-v","error","-i","pipe:0","-f","f32le","-ar","16000","-ac","1","pipe:1"],input=data,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=30)
+    p=subprocess.run([ffmpeg_exe(),"-v","error","-i","pipe:0","-f","f32le","-ar","16000","-ac","1","pipe:1"],input=data,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=30)
     if p.returncode or not p.stdout or len(p.stdout)%4:raise ValueError("MP3 decode failed")
     x=np.frombuffer(p.stdout,dtype="<f4")
     if x.size<1600 or not np.isfinite(x).all():raise ValueError("Invalid decoded PCM")
@@ -65,10 +72,9 @@ def download(selection):
     if missing:raise ValueError(f"Missing selected audio: {len(missing)}")
     return found
 def selftest():
-    if not shutil.which("ffmpeg"):raise RuntimeError("ffmpeg required")
     def mp3(freq,amp=.1,seconds=1.2):
         sr=16000;t=np.arange(int(sr*seconds))/sr;x=(amp*np.sin(2*np.pi*freq*t)).astype("<f4")
-        p=subprocess.run(["ffmpeg","-v","error","-f","f32le","-ar","16000","-ac","1","-i","pipe:0","-f","mp3","-b:a","64k","pipe:1"],input=x.tobytes(),stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True,timeout=30);return p.stdout
+        p=subprocess.run([ffmpeg_exe(),"-v","error","-f","f32le","-ar","16000","-ac","1","-i","pipe:0","-f","mp3","-b:a","64k","pipe:1"],input=x.tobytes(),stdout=subprocess.PIPE,stderr=subprocess.PIPE,check=True,timeout=30);return p.stdout
     minima={"cal_rows":4,"audit_rows":2,"cal_speakers":2,"audit_speakers":1,"cal_3-8":2,"cal_9-12":2,"audit_3-8":1,"audit_9-12":1}
     specs=[("cal","3-8","c1"),("cal","3-8","c2"),("cal","9-12","c1"),("cal","9-12","c2"),("audit","3-8","a1"),("audit","9-12","a1")]
     sel=[];audio={}

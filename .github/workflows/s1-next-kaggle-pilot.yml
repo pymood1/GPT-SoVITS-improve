@@ -172,8 +172,7 @@ jobs:
           sys.exit(0 if json.load(open(sys.argv[1]))["metadata_floor_met"] else 1)
           PY
               then
-                python -m pip install --disable-pip-version-check numpy
-                command -v ffmpeg >/dev/null
+                python -m pip install --disable-pip-version-check numpy imageio-ffmpeg
                 timeout 900 python tools/s1_cv22_audio_preflight.py --root "$RUNNER_TEMP/observe"
               else
                 echo "CV22 metadata floor not met; audio preflight skipped"
