@@ -78,7 +78,7 @@ def main():
             for row in archived:
                 text=textmap.get(row["target_id"])
                 if text is None or text_sha(text)!=row["target_text_sha256"]:raise ValueError("V31 text identity mismatch")
-                f.write(json.dumps(dict(target_id=row["target_id"],text=text,target_phones=row["target_phones"]),ensure_ascii=False)+"\\n")
+                f.write(json.dumps(dict(target_id=row["target_id"],text=text,target_phones=row["target_phones"]),ensure_ascii=False)+"\n")
         worker=ROOT/"tools/s1_screened_scale_v32.py"
         def workers(mode,extra):
             commands=[[sys.executable,"-u",str(worker),"--mode",mode,"--shard",str(i),"--output",str(listen/f"gpu{i}"),"--frontend-revision",REQUEST["code_sha"],*extra] for i in range(2)]
@@ -100,11 +100,11 @@ def main():
         if not screen["passed"]:report["training_blocked"]="Screened pseudo retention/diversity gate failed";report["status"]="completed";report["stage"]="finished";return
         screened=listen/"screened-rows.jsonl"
         with screened.open("w") as f:
-            for row,_ in accepted:f.write(json.dumps(row,ensure_ascii=False)+"\\n")
+            for row,_ in accepted:f.write(json.dumps(row,ensure_ascii=False)+"\n")
         acc_audit,rej_audit=audit_plan(accepted,rejected);ap=listen/"audit-plan.jsonl";report["audit_plan"]=dict(accepted=len(acc_audit),rejected=len(rej_audit),accepted_bands=dict(Counter(z["band"] for _,z in acc_audit)),rejected_reasons=dict(Counter(z["reason"] for _,z in rej_audit)))
         with ap.open("w") as f:
             for label,items in (("accepted",acc_audit),("rejected",rej_audit)):
-                for row,z in items:f.write(json.dumps(dict(label=label,text=textmap[row["target_id"]],row=row,band=z["band"],reason=z["reason"]),ensure_ascii=False)+"\\n")
+                for row,z in items:f.write(json.dumps(dict(label=label,text=textmap[row["target_id"]],row=row,band=z["band"],reason=z["reason"]),ensure_ascii=False)+"\n")
         report["stage"]="screen_waveform_audit";workers("audit",["--audit-plan",str(ap),"--train",str(old/"train")]);report["cfm_synthesis_performed"]=True
         from tools.asr.fasterwhisper_asr import download_model
         download_model("large-v3")
