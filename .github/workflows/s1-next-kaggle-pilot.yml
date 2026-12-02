@@ -121,6 +121,33 @@ jobs:
               shutil.copyfile(p,root/f"old-gpu{i}.jsonl")
           PY
             python tools/s1_v31_ratio_calibration.py --root "$RUNNER_TEMP/observe"
+            # Private split identities require authenticated recovery, but only
+            # public parquet metadata is scanned. No GPU submission.
+            python -m pip install --disable-pip-version-check pyarrow
+            timeout 180 python - "$RUNNER_TEMP/observe" <<'PY'
+          import shutil,sys,json
+          from pathlib import Path
+          import kagglehub
+          root=Path(sys.argv[1])
+          sources=[
+              ("46582762591","s1-synthetic-v30/train/manifest.json","v30-train.json","0bf6dce581ab6d688eecdfa22b3a837a779ac279"),
+              ("46582762591","s1-synthetic-v30/validation/manifest.json","v30-validation.json","0bf6dce581ab6d688eecdfa22b3a837a779ac279"),
+              ("45952006429","expanded-alignment/ko_train/manifest.json","v17-train.json","8edca921ad16e76c9786bcc1c43ad140a06534a2"),
+              ("45952006429","expanded-alignment/ko_guard/manifest.json","v17-guard.json","8edca921ad16e76c9786bcc1c43ad140a06534a2"),
+              ("46107716436","ko-factorial-v24/ko/manifest.json","v24-ko.json","27fc4a289f8a437665c9657e8d1743a0a4cf5979"),
+              ("46639424243","s1-synthetic-v31/new-text-plan.json","v31-plan.json","d77f2f4971c3e72f98707b14cb4aa35416c8382c")]
+          checked=set()
+          for run,path,local,sha in sources:
+              k=f"pymood1/gpt-sovits-s1-next-{run}/versions/1"
+              if run not in checked:
+                  p=Path(kagglehub.notebook_output_download(k,path="s1-next-result.json"))
+                  r=json.loads(p.read_text());assert r["code_sha"]==sha and r["status"]=="completed"
+                  checked.add(run)
+              p=Path(kagglehub.notebook_output_download(k,path=path))
+              assert p.is_file() and 0<p.stat().st_size<20_000_000
+              shutil.copyfile(p,root/local)
+          PY
+            timeout 300 python tools/s1_short_real_inventory.py --root "$RUNNER_TEMP/observe"
           else
             python tools/analyze_s1_s2_screening.py --source "$RUNNER_TEMP/observe/s1-next-result.json" --output "$RUNNER_TEMP/observe/screening.json"
           fi
@@ -135,6 +162,7 @@ jobs:
             ${{ runner.temp }}/observe/generalization.json
             ${{ runner.temp }}/observe/v31-audit.json
             ${{ runner.temp }}/observe/v31-ratio.json
+            ${{ runner.temp }}/observe/short-real-summary.json
           if-no-files-found: ignore
           retention-days: 14
   pilot:
