@@ -121,7 +121,7 @@ jobs:
               shutil.copyfile(p,root/f"old-gpu{i}.jsonl")
           PY
             python tools/s1_v31_ratio_calibration.py --root "$RUNNER_TEMP/observe"
-          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-short-real-inventory-recover","public-ko-cv17-short-real-inventory-recover"))'; then
+          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-short-real-inventory-recover","public-ko-cv17-short-real-inventory-recover","public-ko-short-source-survey-recover"))'; then
             # Private split identities require authenticated recovery, but only
             # public parquet metadata is scanned. No GPU submission.
             python -m pip install --disable-pip-version-check pyarrow huggingface_hub fsspec
@@ -150,7 +150,7 @@ jobs:
           PY
             if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-short-real-inventory-recover")'; then
               timeout 300 python tools/s1_short_real_inventory.py --root "$RUNNER_TEMP/observe"
-            else
+            elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-cv17-short-real-inventory-recover")'; then
               timeout 180 python tools/s1_cv17_short_real_inventory.py --root "$RUNNER_TEMP/observe"
               if python - "$RUNNER_TEMP/observe/cv17-short-summary.json" <<'PY'
           import json,sys
@@ -163,6 +163,8 @@ jobs:
               else
                 echo "CV17 metadata floor not met; audio preflight skipped"
               fi
+            else
+              timeout 300 python tools/s1_short_source_survey.py --root "$RUNNER_TEMP/observe"
             fi
           else
             python tools/analyze_s1_s2_screening.py --source "$RUNNER_TEMP/observe/s1-next-result.json" --output "$RUNNER_TEMP/observe/screening.json"
@@ -181,6 +183,7 @@ jobs:
             ${{ runner.temp }}/observe/short-real-summary.json
             ${{ runner.temp }}/observe/cv17-short-summary.json
             ${{ runner.temp }}/observe/cv17-audio-summary.json
+            ${{ runner.temp }}/observe/short-source-survey.json
           if-no-files-found: ignore
           retention-days: 14
   pilot:
