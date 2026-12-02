@@ -1111,3 +1111,7 @@ This is a recommendation, not a rigid rule. Codex may reorder tasks when new evi
 # 29. Current bottom line
 
 Current evidence supports:
+
+
+## Local-first CPU policy — 2026-12-02
+User requires local ChatGPT CPU tests before commits; use Actions only when private data retrieval or actual GPU execution is necessary. V31 direct audit CLI verified with synthetic 2000 rows/64 cases locally, 1000 randomized edit checks and 5 corrupt input rejection cases. Existing private artifacts must still be recovered through credentialed read-only Actions. No gate relaxation or GPU resubmission.

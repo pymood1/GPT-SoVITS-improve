@@ -1,11 +1,15 @@
 """Read-only V31 audit: no GPU, no raw sentences/transcripts in reports."""
-import argparse,json,math,re,statistics,unicodedata
+import argparse,json,math,re,statistics,unicodedata,hashlib
 from collections import Counter,defaultdict
 from pathlib import Path
-from tools.s1_synthetic_dataset import text_sha
 
 def norm(s):
     return "".join(c for c in unicodedata.normalize("NFKC",s).casefold() if c.isalnum())
+
+def text_sha(text):
+    normalized=norm(text)
+    if not normalized:raise ValueError("Empty normalized transcript")
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 def edits(a,b):
     # Deterministic minimum edit alignment; ties prefer substitution.
@@ -39,16 +43,22 @@ def audit(report,req,asr,sv,shards):
     assert sum(r["status"]=="structurally_valid" for r in allrows)==1981
     reasons=Counter(x for r in allrows for x in r["reasons"])
     buckets=defaultdict(list);speakers=defaultdict(list);rows=[]
+    seen=set()
     for item,a,b in zip(req["samples"],asr["scores"],sv["scores"]):
         assert all(item[k]==a[k] for k in ("label","reference_index","text_index"))
         assert all(item[k]==b[k] for k in ("label","reference_index","text_index") if k in b)
+        assert 1<=item["text_index"]<=len(req["texts"])
+        assert 1<=item["reference_index"]<=len(req["references"])
         t=req["texts"][item["text_index"]-1]
         m=re.search(r"/gpu([01])/stage-0-audit-(\d+)\.wav$",item["path"])
         assert m
-        r=shards[int(m[1])][int(m[2])]
+        key=(int(m[1]),int(m[2]));assert key not in seen and key[1]<len(shards[key[0]])
+        seen.add(key)
+        r=shards[key[0]][key[1]]
         assert r["target_text_sha256"]==text_sha(t)
         t0=norm(t);actual=a["_normalized"];e,s,d,k=edits(t0,actual)
-        assert e==a["char_errors"] and len(t0)==a["char_count"]
+        assert t0 and e==a["char_errors"] and len(t0)==a["char_count"]
+        assert math.isfinite(b["speaker_cosine"]) and -1<=b["speaker_cosine"]<=1
         n=len(t0);ratio=len(r["target"])/max(1,len(r["target_phones"]))
         record=dict(errors=e,chars=n,sv=b["speaker_cosine"],sub=s,delete=d,insert=k)
         rows.append(record);speakers[r["ref_speaker"]].append(record)
