@@ -85,3 +85,6 @@ python tools/s1_short_source_survey.py --selftest
 
 python -m py_compile tools/s1_cv22_short_real_inventory.py
 python tools/s1_cv22_short_real_inventory.py --selftest
+
+python -m py_compile tools/s1_cv22_audio_preflight.py
+python tools/s1_cv22_audio_preflight.py --selftest
