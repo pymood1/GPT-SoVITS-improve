@@ -86,3 +86,6 @@ python -m py_compile tools/s1_cv22_short_real_inventory.py
 python tools/s1_cv22_short_real_inventory.py --selftest
 
 # CV22 audio selftest is run locally and in the authenticated CPU preflight with packaged ffmpeg.\npython -m py_compile tools/s1_cv22_audio_preflight.py
+
+python -m py_compile tools/s1_real_token_fence.py
+python tools/s1_real_token_fence.py --selftest
