@@ -67,3 +67,6 @@ PYTHONPATH=. python tools/s1_synthetic_scale_v31.py --selftest
 
 python -m py_compile tools/s1_v31_audit.py
 PYTHONPATH=. python tools/s1_v31_audit.py --selftest
+
+python -m py_compile tools/s1_v31_ratio_calibration.py
+python tools/s1_v31_ratio_calibration.py --selftest

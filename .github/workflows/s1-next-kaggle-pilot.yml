@@ -105,6 +105,22 @@ jobs:
               shutil.copyfile(p,root/n)
           PY
             python tools/s1_v31_audit.py --root "$RUNNER_TEMP/observe"
+            # Only this credentialed retrieval requires Actions; no GPU or model run.
+            timeout 180 python - "$RUNNER_TEMP/observe" <<'PY'
+          import json,shutil,sys
+          from pathlib import Path
+          import kagglehub
+          root=Path(sys.argv[1])
+          kernel="pymood1/gpt-sovits-s1-next-46582762591/versions/1"
+          p=Path(kagglehub.notebook_output_download(kernel,path="s1-next-result.json"))
+          r=json.loads(p.read_text())
+          assert r["code_sha"]=="0bf6dce581ab6d688eecdfa22b3a837a779ac279" and r["status"]=="completed" and r["actual_cases"]==1000
+          for i in range(2):
+              p=Path(kagglehub.notebook_output_download(kernel,path=f"s1-synthetic-v30/gpu{i}/rows.jsonl"))
+              assert p.is_file() and 0<p.stat().st_size<20_000_000
+              shutil.copyfile(p,root/f"old-gpu{i}.jsonl")
+          PY
+            python tools/s1_v31_ratio_calibration.py --root "$RUNNER_TEMP/observe"
           else
             python tools/analyze_s1_s2_screening.py --source "$RUNNER_TEMP/observe/s1-next-result.json" --output "$RUNNER_TEMP/observe/screening.json"
           fi
@@ -118,6 +134,7 @@ jobs:
             ${{ runner.temp }}/observe/screening.json
             ${{ runner.temp }}/observe/generalization.json
             ${{ runner.temp }}/observe/v31-audit.json
+            ${{ runner.temp }}/observe/v31-ratio.json
           if-no-files-found: ignore
           retention-days: 14
   pilot:
