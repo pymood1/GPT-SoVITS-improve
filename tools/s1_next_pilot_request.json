@@ -1,6 +1,5 @@
 {
-  "code_sha": "a727499dbe4a60cde285c5f52c8ec0cae095fb7b",
-  "profile": "public-ko-cv22-short-real-inventory-recover",
-  "source_kernel": "pymood1/gpt-sovits-s1-next-46639424243",
-  "expected_result_sha": "d77f2f4971c3e72f98707b14cb4aa35416c8382c"
+  "code_sha": "cbc374f46d4aad2e6531d7760fb0b1ddee4883e7",
+  "profile": "public-ko-screened-scale-v32",
+  "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591"
 }
