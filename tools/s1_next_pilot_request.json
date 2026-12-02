@@ -1,6 +1,6 @@
 {
-  "code_sha": "1b673700ea0279ce8dcc7e57dcafd14008073b7f",
-  "profile": "public-ko-v31-audit-recover",
+  "code_sha": "26c01203d3548550c85be2b9b25b63e8c5372b71",
+  "profile": "public-ko-short-real-inventory-recover",
   "source_kernel": "pymood1/gpt-sovits-s1-next-46639424243",
   "expected_result_sha": "d77f2f4971c3e72f98707b14cb4aa35416c8382c"
 }
