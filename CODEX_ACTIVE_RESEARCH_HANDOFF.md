@@ -1115,3 +1115,7 @@ Current evidence supports:
 
 ## Local-first CPU policy — 2026-12-02
 User requires local ChatGPT CPU tests before commits; use Actions only when private data retrieval or actual GPU execution is necessary. V31 direct audit CLI verified with synthetic 2000 rows/64 cases locally, 1000 randomized edit checks and 5 corrupt input rejection cases. Existing private artifacts must still be recovered through credentialed read-only Actions. No gate relaxation or GPU resubmission.
+
+
+## V32 active experiment — 2026-12-02
+CPU gate complete: pinned CV22 rev ae911de250fe9375d08e2daa2105b671d659d446, 357/357 audio passed decode/integrity, 260 cal/40 speakers and 97 audit/17 speakers. V32 verifies all V31 archived phone sequences, fits only real token/phone fences, screens 1981 structural pseudo rows, requires a 64-case accepted waveform gate, then conditionally trains matched 1k-control vs screened-expanded output heads in one T4x2 allocation. XLS-R is secondary descriptive ASR only. No 10k generation or main promotion.

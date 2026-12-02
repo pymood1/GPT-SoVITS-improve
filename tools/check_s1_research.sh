@@ -89,3 +89,7 @@ python tools/s1_cv22_short_real_inventory.py --selftest
 
 python -m py_compile tools/s1_real_token_fence.py
 python tools/s1_real_token_fence.py --selftest
+
+python -m py_compile tools/s1_screened_scale_v32.py tools/kaggle_s1_screened_scale_v32.py tools/score_s1_xlsr_asr.py
+PYTHONPATH=. python tools/s1_screened_scale_v32.py --selftest
+python tools/score_s1_xlsr_asr.py --selftest
