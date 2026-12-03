@@ -15,6 +15,7 @@ RESULT = Path("/kaggle/working/s1-next-result.json")
 PROFILE = "public-ko-paired-v33"
 GAIN_PROFILE = "public-ko-oracle-gain-v34"
 PROMPT_PROFILE = "public-ko-reference-speaker-v35"
+RECIPROCAL_PROFILE = "public-ko-reference-reciprocal-v36"
 SOURCES = {
     "v30": (46582762591, "0bf6dce581ab6d688eecdfa22b3a837a779ac279", 1000),
     "v31": (46639424243, "d77f2f4971c3e72f98707b14cb4aa35416c8382c", 3000),
@@ -51,10 +52,17 @@ def mount_meta():
 
 
 def study_switches(profile):
-    modes = {PROFILE: [], GAIN_PROFILE: ["--gain-study"], PROMPT_PROFILE: ["--prompt-study"]}
+    modes = {PROFILE: [], GAIN_PROFILE: ["--gain-study"], PROMPT_PROFILE: ["--prompt-study"],
+             RECIPROCAL_PROFILE: []}
     if profile not in modes:
         raise ValueError("Wrong launch profile")
     return modes[profile]
+
+
+def worker_command(profile, meta, export, code):
+    opts = study_switches(profile)
+    name = "tools.s1_v36_worker" if profile == RECIPROCAL_PROFILE else "tools.s1_v33_worker"
+    return [sys.executable, "-u", "-m", name, str(meta), str(export), code] + opts
 
 
 def run(request, report):
@@ -135,7 +143,8 @@ def run(request, report):
     export = PRIVATE / "render"
     gain_study = switches == ["--gain-study"]
     prompt_study = switches == ["--prompt-study"]
-    quiet("render", [sys.executable,"-u","-m","tools.s1_v33_worker",str(meta),str(export),sha] + switches, 3600)
+    reciprocal = request["profile"] == RECIPROCAL_PROFILE
+    quiet("render", worker_command(request["profile"], meta, export, sha), 3600)
     sealed = json.loads((export / "private-result.json").read_text())
     panel = sealed["panel"]
     report["cfm_synthesis_performed"] = True
@@ -157,12 +166,21 @@ def run(request, report):
                 or panel["pair_manifest_sha256"] != V35_PAIR_MANIFEST):
             raise ValueError("Unexpected V35 panel")
         report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env, arms=ARMS)
+    elif reciprocal:
+        from tools.s1_v35_panel import ARMS
+        from tools.s1_v36_panel import V36_PAIR_MANIFEST, unit_map
+        if panel["pair_manifest_sha256"] != V36_PAIR_MANIFEST:
+            raise ValueError("Unexpected V36 lock")
+        report["reciprocal_units"] = unit_map(panel)
+        report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env, arms=ARMS)
     else:
         report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env)
     report["panel"] = {k: panel[k] for k in ("manifest_sha256", "seed", "phone_bands", "exclusions")}
     if prompt_study:
         for k in ("parent_manifest_sha256", "pair_manifest_sha256"):
             report["panel"][k] = panel[k]
+    if reciprocal:
+        report["panel"]["pair_manifest_sha256"] = panel["pair_manifest_sha256"]
     report["waveform_metrics"] = sealed["waveforms"]
     report["actual_cases"] = len(panel["cases"])
     report["stage"] = "finished"
