@@ -42,6 +42,9 @@ def plan_pairs(targets, audit, calibration):
                 and type(r["phone_count"]) is int and r["phone_count"] > 0)
 
     audit, calibration = ([r for r in pool if available(r)] for pool in (audit, calibration))
+    prompt_texts = [norm(r["text"]) for r in audit + calibration]
+    if len(set(prompt_texts)) != len(prompt_texts):
+        raise ValueError("Expected unique normalized eligible prompt texts")
     options = {}
     misses = Counter()
     for target in targets:
@@ -59,18 +62,40 @@ def plan_pairs(targets, audit, calibration):
                 if duration <= MAX_DURATION_DIFFERENCE and phones <= MAX_PHONE_RATIO:
                     matches.append((duration, phones, _key(SEED,target["id"],a["id"],b["id"]),a,b))
         options[target["id"]] = sorted(matches, key=lambda x: x[:3])
-    pairs, used_cross, used_text = [], set(), set()
-    for k, matches in sorted(options.items(), key=lambda kv: (len(kv[1]),kv[0])):
-        for dur, phones, _, a, b in matches:
-            if b["speaker_id"] in used_cross or {norm(a["text"]),norm(b["text"])} & used_text:
+    # With unique prompt texts and unique target speakers, the only shared
+    # resource is the cross speaker. Keep each edge's best deterministic clip pair.
+    edges = {}
+    for target, matches in options.items():
+        edges[target] = {}
+        for item in matches:
+            edges[target].setdefault(item[-1]["speaker_id"], item)
+
+    owners = {}
+
+    def augment(target, seen):
+        # Prefer a free speaker to reshuffling previously successful cases.
+        for speaker in edges[target]:
+            if speaker not in seen and speaker not in owners:
+                owners[speaker] = target
+                return True
+        for speaker in edges[target]:
+            if speaker in seen:
                 continue
-            pairs.append(dict(target_id=k,same_id=a["id"],cross_id=b["id"],
-                              duration_difference=dur,phone_ratio=phones))
-            used_cross.add(b["speaker_id"])
-            used_text.update((norm(a["text"]),norm(b["text"])))
-            break
-        else:
+            seen.add(speaker)
+            if augment(owners[speaker], seen):
+                owners[speaker] = target
+                return True
+        return False
+
+    for target in sorted(edges, key=lambda k: (len(edges[k]), k)):
+        if not augment(target, set()):
             misses["no_matched_cross"] += 1
+
+    pairs = []
+    for speaker, target in owners.items():
+        dur, phones, _, a, b = edges[target][speaker]
+        pairs.append(dict(target_id=target, same_id=a["id"], cross_id=b["id"],
+                          duration_difference=dur, phone_ratio=phones))
     pairs.sort(key=lambda r:r["target_id"])
     return dict(pairs=pairs, omissions=dict(misses), enough_for_pilot=len(pairs)>=MIN_PAIRED,
                 tested_targets=len(targets), pair_manifest_sha256=_key(SEED,pairs))
