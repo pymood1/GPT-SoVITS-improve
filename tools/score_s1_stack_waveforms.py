@@ -19,6 +19,8 @@ if __name__=="__main__":
     for i,sample in enumerate(request["samples"]):
         r=score(sample)
         r.pop("_normalized",None)
+        if request.get("score_identities") is True:
+            r.update({k: sample[k] for k in ("label","reference_index","text_index")})
         scores.append(r)
         print(json.dumps({"stage":stage,"completed":i+1,"total":len(request["samples"])}),flush=True)
     result={"scores":scores,"backend":"cuda_int8_float32" if stage=="asr" else "cuda_fp32",
@@ -27,3 +29,4 @@ if __name__=="__main__":
     tmp=path.with_suffix(".tmp")
     tmp.write_text(json.dumps(result,allow_nan=False))
     tmp.replace(path)
+

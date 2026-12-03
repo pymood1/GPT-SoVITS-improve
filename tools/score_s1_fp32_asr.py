@@ -1,6 +1,7 @@
 """Round 14: no-quantization FP32 ASR on saved waveforms, matched across arms."""
 import argparse
 import json
+import re
 import time
 from pathlib import Path
 import torch
@@ -13,7 +14,10 @@ def main():
     p.add_argument("--output",type=Path,required=True)
     p.add_argument("--backend",choices=("ct2","transformers"),required=True)
     p.add_argument("--expected-count",type=int,default=12)
+    p.add_argument("--ct2-revision",help="Exact Hugging Face snapshot SHA for the CT2 scorer")
     a=p.parse_args()
+    if a.ct2_revision and (a.backend!="ct2" or not re.fullmatch(r"[0-9a-f]{40}",a.ct2_revision)):
+        p.error("--ct2-revision requires the CT2 backend and a full snapshot SHA")
     request=json.loads(a.source.read_text())
     language=request.get("language","ko")
     assert language in ("ko","en")
@@ -29,6 +33,13 @@ def main():
         from faster_whisper import WhisperModel
         root=Path(__file__).resolve().parents[1]
         local=root/"tools/asr/models/faster-whisper-large-v3"
+        if a.ct2_revision:
+            from huggingface_hub import snapshot_download
+            files=("config.json","model.bin","preprocessor_config.json","tokenizer.json","vocabulary.json")
+            local=Path(snapshot_download("Systran/faster-whisper-large-v3",
+                revision=a.ct2_revision,allow_patterns=list(files)))
+            if local.name!=a.ct2_revision or any(not (local/x).is_file() for x in files):
+                raise ValueError("Incomplete or mismatched Whisper CT2 snapshot")
         assert (local/"model.bin").is_file()
         assert "float32" in ctranslate2.get_supported_compute_types("cuda")
         model=WhisperModel(str(local),device="cuda",compute_type="float32",
@@ -76,6 +87,7 @@ def main():
                       "_normalized":normalized_text(actual)})
         print(json.dumps({"event":"asr_progress","backend":backend,"completed":i+1,"total":len(request["samples"])}),flush=True)
     result={"backend":backend,"scores":results,"seconds":time.monotonic()-started}
+    if a.ct2_revision:result["revision"]=a.ct2_revision
     tmp=a.output.with_suffix(".tmp")
     tmp.write_text(json.dumps(result,ensure_ascii=False,allow_nan=False))
     tmp.replace(a.output)
@@ -83,3 +95,4 @@ def main():
 
 if __name__=="__main__":
     main()
+
