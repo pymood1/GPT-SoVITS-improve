@@ -16,21 +16,21 @@ PINS = {
 BACKENDS = {"whisper": "ct2_cuda_float32", "xlsr": "xlsr_cuda_fp32"}
 
 
-def combine(panel, whisper, xlsr, speaker):
+def combine(panel, whisper, xlsr, speaker, *, arms=ARMS):
     """Join on locked case identity, not subprocess output ordering."""
     cases = _locked_cases(panel)
     recognizers = {}
     for name, result in (("whisper", whisper), ("xlsr", xlsr)):
         if result.get("backend") != BACKENDS[name] or result.get("revision") != PINS[name]:
             raise ValueError("Unexpected ASR backend or revision pin")
-        summary = summarize_asr(panel, scoring_rows(panel, result["scores"]))
+        summary = summarize_asr(panel, scoring_rows(panel, result["scores"], arms=arms), arms=arms)
         recognizers[name] = dict(summary, revision=PINS[name], backend=BACKENDS[name])
     counts_w = recognizers["whisper"]["reference_counts"]
     counts_x = recognizers["xlsr"]["reference_counts"]
     mismatches = sum(counts_w[i] != counts_x[i] for i in counts_w)
     if speaker.get("backend") != "cuda_fp32":
         raise ValueError("Unexpected speaker scoring backend")
-    expected = {(i, a) for i in range(1, len(cases) + 1) for a in ARMS}
+    expected = {(i, a) for i in range(1, len(cases) + 1) for a in arms}
     scores = {}
     for row in speaker["scores"]:
         i, ref = row.get("text_index"), row.get("reference_index")
@@ -43,15 +43,19 @@ def combine(panel, whisper, xlsr, speaker):
         scores[key] = score
     if set(scores) != expected:
         raise ValueError("Incomplete speaker coverage")
+    variant = arms[-1]
+    speaker_summary = dict(reference="actual held-out target waveform, not conditioning prompt",
+        oracle_to_target_mean=mean(scores[i, "oracle"] for i in range(1, len(cases) + 1)))
+    speaker_summary[f"{variant}_to_target_mean"] = mean(
+        scores[i, variant] for i in range(1, len(cases) + 1))
+    speaker_summary[f"paired_{variant}_minus_oracle_mean"] = mean(
+        scores[i, variant] - scores[i, "oracle"] for i in range(1, len(cases) + 1))
     return dict(recognizers=recognizers, cross_asr_denominator_mismatches=mismatches,
-                speaker=dict(reference="actual held-out target waveform, not conditioning prompt",
-                    oracle_to_target_mean=mean(scores[i, "oracle"] for i in range(1, len(cases) + 1)),
-                    native_to_target_mean=mean(scores[i, "native"] for i in range(1, len(cases) + 1)),
-                    paired_native_minus_oracle_mean=mean(
-                        scores[i, "native"] - scores[i, "oracle"] for i in range(1, len(cases) + 1))))
+                speaker=speaker_summary)
 
 
-def run(panel, request, root, private_dir, env):
+
+def run(panel, request, root, private_dir, env, *, arms=ARMS):
     """Run sequentially on one scoring GPU after render workers release VRAM."""
     root = Path(root).resolve()
     private_dir = Path(private_dir).resolve()
@@ -75,4 +79,4 @@ def run(panel, request, root, private_dir, env):
         if proc.returncode:
             raise RuntimeError(f"V33 {name} scorer exit={proc.returncode}")
         results[name] = json.loads(targets[name].read_text())
-    return combine(panel, results["whisper"], results["xlsr"], results["speaker"])
+    return combine(panel, results["whisper"], results["xlsr"], results["speaker"], arms=arms)

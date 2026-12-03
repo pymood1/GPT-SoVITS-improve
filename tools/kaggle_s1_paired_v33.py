@@ -13,6 +13,7 @@ ROOT = Path("/kaggle/tmp/GPT-SoVITS")
 PRIVATE = Path("/kaggle/tmp/v33-private")
 RESULT = Path("/kaggle/working/s1-next-result.json")
 PROFILE = "public-ko-paired-v33"
+GAIN_PROFILE = "public-ko-oracle-gain-v34"
 SOURCES = {
     "v30": (46582762591, "0bf6dce581ab6d688eecdfa22b3a837a779ac279", 1000),
     "v31": (46639424243, "d77f2f4971c3e72f98707b14cb4aa35416c8382c", 3000),
@@ -49,7 +50,7 @@ def mount_meta():
 
 
 def run(request, report):
-    if request["profile"] != PROFILE or request["source_kernel"] != "pymood1/gpt-sovits-s1-next-46582762591":
+    if request["profile"] not in (PROFILE, GAIN_PROFILE) or request["source_kernel"] != "pymood1/gpt-sovits-s1-next-46582762591":
         raise ValueError("Wrong launch profile")
     meta, expected = mount_meta()
     report["stage"] = "checkout"
@@ -123,13 +124,24 @@ def run(request, report):
         quiet("ffmpeg", [sys.executable,"-m","pip","install","--disable-pip-version-check","imageio-ffmpeg"], 180)
     report["stage"] = "render"
     export = PRIVATE / "render"
-    quiet("render", [sys.executable, "-u", "-m", "tools.s1_v33_worker", str(meta), str(export), sha], 3600)
+    gain_study = request["profile"] == GAIN_PROFILE
+    quiet("render", [sys.executable,"-u","-m","tools.s1_v33_worker",str(meta),str(export),sha]
+          + (["--gain-study"] if gain_study else []), 3600)
     sealed = json.loads((export / "private-result.json").read_text())
     panel = sealed["panel"]
     report["cfm_synthesis_performed"] = True
     report["stage"] = "score"
     from tools.s1_v33_scores import run as score
-    report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env)
+    if gain_study:
+        from tools.s1_v34_gain import GAIN_ARMS, confirm_panel
+        confirm_panel(panel)
+        audit = sealed["gain_audit"]
+        if [r["case_id"] for r in audit] != [c["case_id"] for c in panel["cases"]]:
+            raise ValueError("Incomplete gain audit")
+        report["gain_audit"] = audit
+        report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env, arms=GAIN_ARMS)
+    else:
+        report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env)
     report["panel"] = {k: panel[k] for k in ("manifest_sha256", "seed", "phone_bands", "exclusions")}
     report["waveform_metrics"] = sealed["waveforms"]
     report["actual_cases"] = len(panel["cases"])
@@ -149,4 +161,4 @@ if __name__ == "__main__":
         (PRIVATE / "error.log").write_text(traceback.format_exc())
     finally:
         RESULT.write_text(json.dumps(report, allow_nan=False, indent=2))
-        print("V33", report["status"], report["stage"], report["actual_cases"], flush=True)
+        print(report["profile"], report["status"], report["stage"], report["actual_cases"], flush=True)

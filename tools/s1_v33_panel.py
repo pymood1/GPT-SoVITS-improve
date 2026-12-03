@@ -80,7 +80,7 @@ def freeze_panel(calibration, audit, *, limit=16):
 ARMS = ("raw", "oracle", "native")
 
 
-def summarize_asr(panel, scores):
+def summarize_asr(panel, scores, *, arms=ARMS):
     """Summarize one pinned recognizer; never compute deltas on unmatched arms."""
     locked = {k: v for k, v in panel.items() if k != "manifest_sha256"}
     if hashlib.sha256(_encode(locked)).hexdigest() != panel.get("manifest_sha256"):
@@ -88,7 +88,7 @@ def summarize_asr(panel, scores):
     ids = [c["case_id"] for c in panel["cases"]]
     if not ids or len(set(ids)) != len(ids):
         raise ValueError("Invalid locked case IDs")
-    expected = {(i, arm) for i in ids for arm in ARMS}
+    expected = {(i, arm) for i in ids for arm in arms}
     index = {}
     for row in scores:
         key = (row.get("case_id"), row.get("arm"))
@@ -98,25 +98,25 @@ def summarize_asr(panel, scores):
         if type(e) is not int or type(n) is not int or e < 0 or n < 1:
             raise ValueError("Invalid CER counts")
         index[key] = e, n
-    coverage = {arm: sum((i, arm) in index for i in ids) for arm in ARMS}
+    coverage = {arm: sum((i, arm) in index for i in ids) for arm in arms}
     if set(index) != expected:
         raise ValueError(f"Incomplete paired ASR coverage: {coverage}")
     counts = {}
     for i in ids:
-        ns = {index[i, arm][1] for arm in ARMS}
+        ns = {index[i, arm][1] for arm in arms}
         if len(ns) != 1:
             raise ValueError(f"Reference denominator mismatch: {i}")
         counts[i] = ns.pop()
-    arms, pairs = {}, {}
-    for arm in ARMS:
+    metrics, pairs = {}, {}
+    for arm in arms:
         errors = [index[i, arm][0] for i in ids]
         ratios = [e / counts[i] for i, e in zip(ids, errors)]
-        arms[arm] = dict(micro_cer=sum(errors) / sum(counts.values()), p90_cer=q(ratios, .9),
+        metrics[arm] = dict(micro_cer=sum(errors) / sum(counts.values()), p90_cer=q(ratios, .9),
                          catastrophic=sum(r >= .5 for r in ratios))
-    for left, right in zip(ARMS, ARMS[1:]):
+    for left, right in zip(arms, arms[1:]):
         ds = [(index[i, right][0] - index[i, left][0]) / counts[i] for i in ids]
         pairs[f"{left}_to_{right}"] = dict(mean_delta_cer=sum(ds) / len(ds),
             improved=sum(d < 0 for d in ds), tied=sum(d == 0 for d in ds),
             worsened=sum(d > 0 for d in ds), case_delta_cer=dict(zip(ids, ds)))
-    return dict(coverage=coverage, arms=arms, pairs=pairs, reference_counts=counts,
+    return dict(coverage=coverage, arms=metrics, pairs=pairs, reference_counts=counts,
                 manifest_sha256=panel["manifest_sha256"])

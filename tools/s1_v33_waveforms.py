@@ -45,7 +45,7 @@ def _evaluation_audio(audio, sr):
     return np.asarray(x * gain, dtype=np.float32), gain
 
 
-def materialize(panel, load_raw, render_pair, output):
+def materialize(panel, load_raw, render_pair, output, *, arms=ARMS):
     """Score all arms with identical mono/resample/gain policy; never skip a case."""
     cases = _locked_cases(panel)
     output = Path(output).resolve()
@@ -57,10 +57,10 @@ def materialize(panel, load_raw, render_pair, output):
         raw, raw_sr = load_raw(case["target"])
         prepared_raw = _evaluation_audio(raw, raw_sr)
         synth = render_pair(case)
-        if set(synth) != {"oracle", "native"}:
+        if set(synth) != set(arms[1:]):
             raise ValueError("Unexpected render arms")
         request["texts"].append(case["target"]["text"])
-        for arm in ARMS:
+        for arm in arms:
             if arm == "raw":
                 wave, gain = prepared_raw
                 source_sr = raw_sr
@@ -78,7 +78,7 @@ def materialize(panel, load_raw, render_pair, output):
     return request, metrics
 
 
-def scoring_rows(panel, scores):
+def scoring_rows(panel, scores, *, arms=ARMS):
     """Join existing scorer identities to the locked panel; strip private fields."""
     cases = _locked_cases(panel)
     rows = []
@@ -86,14 +86,14 @@ def scoring_rows(panel, scores):
         i = score.get("text_index")
         ref = score.get("reference_index")
         if (type(i) is not int or not 1 <= i <= len(cases) or type(ref) is not int
-            or ref != i or score.get("label") not in ARMS):
+            or ref != i or score.get("label") not in arms):
             raise ValueError("Invalid scorer identity")
         rows.append(dict(case_id=cases[i - 1]["case_id"], arm=score["label"],
                          char_errors=score["char_errors"], char_count=score["char_count"]))
     return rows
 
 
-def render_v5_pair(engine, model, frontend, case):
+def render_v5_pair(engine, model, frontend, case, *, gain_audit=None):
     """Render differing semantic tokens with the same V27 frontend and v5 settings."""
     import torch
     from TTS_infer_pack.TTS import load_audio_gpu
@@ -108,18 +108,35 @@ def render_v5_pair(engine, model, frontend, case):
             raise ValueError("Locked frontend phone count changed")
         engine.set_ref_audio(str(ref))
         prompt = engine.prompt_cache["prompt_semantic"].reshape(1, -1).long().clone()
-        inputs = torch.cat((rx, tx), 1)
-        bert = torch.cat((rb, tb), 2)
-        torch.manual_seed(case["s1_seed"])
-        generated, _, _ = generate(model, inputs, torch.tensor([inputs.size(1)], device=device),
-                                    prompt, bert)
-        native = generated[:, prompt.size(1):].reshape(1, 1, -1).long()
+        if gain_audit is None:
+            inputs = torch.cat((rx, tx), 1)
+            bert = torch.cat((rb, tb), 2)
+            torch.manual_seed(case["s1_seed"])
+            generated, _, _ = generate(model, inputs, torch.tensor([inputs.size(1)], device=device),
+                                        prompt, bert)
+            native = generated[:, prompt.size(1):].reshape(1, 1, -1).long()
         audio, _ = load_audio_gpu(str(target), 16000, device, mono=True, dtype=torch.float32,
                                   match_librosa=True)
-        features = engine.cnhuhbert_model.model(audio.reshape(1, -1))["last_hidden_state"].transpose(1, 2)
-        oracle = engine.vits_model.extract_latent(features)[0, 0].reshape(1, 1, -1).long()
+
+        def extract(wave):
+            h = engine.cnhuhbert_model.model(wave.reshape(1, -1))["last_hidden_state"].transpose(1, 2)
+            return engine.vits_model.extract_latent(h)[0, 0].reshape(1, 1, -1).long()
+
+        oracle = extract(audio)
+        if gain_audit is None:
+            comparison = ("native", native)
+        else:
+            from tools.s1_v34_gain import training_style_gain
+            peak = audio.abs().amax().item()
+            gain = training_style_gain(peak)
+            variant = extract(audio * gain)
+            if oracle.shape != variant.shape:
+                raise ValueError("Gain unexpectedly changed token frame count")
+            gain_audit.append(dict(case_id=case["case_id"], input_peak=peak, gain=gain,
+                                   token_frames=oracle.numel(), agreement=(oracle == variant).float().mean().item()))
+            comparison = ("oracle_gain", variant)
         result = {}
-        for arm, ids in (("oracle", oracle), ("native", native)):
+        for arm, ids in (("oracle", oracle), comparison):
             if not ids.numel() or ids.min().item() < 0 or ids.max().item() >= 1024:
                 raise ValueError("Invalid semantic tokens")
             engine.set_ref_audio(str(ref))

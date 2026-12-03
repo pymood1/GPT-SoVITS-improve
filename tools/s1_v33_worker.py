@@ -53,12 +53,13 @@ def inventory(meta):
     return cal, aud
 
 
-def main(meta, output, revision):
+def main(meta, output, revision, *, gain_study=False):
     import torch
     from TTS_infer_pack.TTS import TTS, TTS_Config
     from tools.evaluate_s1_next_waveforms import features
     from tools.s1_cv22_audio_preflight import download
-    from tools.s1_v33_panel import freeze_panel
+    from tools.s1_v33_panel import ARMS, freeze_panel
+    from tools.s1_v34_gain import GAIN_ARMS, confirm_panel
     from tools.s1_v33_waveforms import materialize, render_v5_pair
     from tools.s1_synthetic_mixed_v30 import assets_for
     from tools.s1_waveform_frontend import ensure_worker_nltk
@@ -104,6 +105,10 @@ def main(meta, output, revision):
         panel = freeze_panel([cols[r["id"]] for r in cal], [cols[r["id"]] for r in aud])
         if len(panel["cases"]) != 16:
             raise ValueError("Panel did not reach 16 distinct audit speakers")
+        gain_audit = [] if gain_study else None
+        if gain_study:
+            confirm_panel(panel)
+        arms = GAIN_ARMS if gain_study else ARMS
         by_id = {r["id"]: r for r in aud}
         def load_raw(target):
             row_id = target["id"]
@@ -113,10 +118,10 @@ def main(meta, output, revision):
         def frontend(row):
             return paths[row["id"]], *cached[row["id"]]
         def render(case):
-            return render_v5_pair(e, model, frontend, case)
-        request, metrics = materialize(panel, load_raw, render, output / "wav")
+            return render_v5_pair(e, model, frontend, case, gain_audit=gain_audit)
+        request, metrics = materialize(panel, load_raw, render, output / "wav", arms=arms)
     (output / "private-result.json").write_text(json.dumps(
-        dict(panel=panel, request=request, waveforms=metrics), ensure_ascii=False, allow_nan=False))
+        dict(panel=panel, request=request, waveforms=metrics, gain_audit=gain_audit), ensure_ascii=False, allow_nan=False))
 
 
 if __name__ == "__main__":
@@ -124,5 +129,6 @@ if __name__ == "__main__":
     p.add_argument("meta", type=Path)
     p.add_argument("output", type=Path)
     p.add_argument("revision")
+    p.add_argument("--gain-study",action="store_true")
     a = p.parse_args()
-    main(a.meta, a.output, a.revision)
+    main(a.meta, a.output, a.revision, gain_study=a.gain_study)
