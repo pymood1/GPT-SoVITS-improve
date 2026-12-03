@@ -1,0 +1,152 @@
+"""Bounded Kaggle experiment; only the numeric diagnostic report is exported."""
+import hashlib
+import json
+import os
+import shutil
+import site
+import subprocess
+import sys
+import traceback
+from pathlib import Path
+
+ROOT = Path("/kaggle/tmp/GPT-SoVITS")
+PRIVATE = Path("/kaggle/tmp/v33-private")
+RESULT = Path("/kaggle/working/s1-next-result.json")
+PROFILE = "public-ko-paired-v33"
+SOURCES = {
+    "v30": (46582762591, "0bf6dce581ab6d688eecdfa22b3a837a779ac279", 1000),
+    "v31": (46639424243, "d77f2f4971c3e72f98707b14cb4aa35416c8382c", 3000),
+    "v17": (45952006429, "8edca921ad16e76c9786bcc1c43ad140a06534a2", 432),
+    "v24": (46107716436, "27fc4a289f8a437665c9657e8d1743a0a4cf5979", 320),
+}
+
+
+def mount_meta():
+    found = {}
+    for key, (number, sha, cases) in SOURCES.items():
+        kernel = f"gpt-sovits-s1-next-{number}"
+        paths = [p for p in Path("/kaggle/input").rglob("s1-next-result.json") if kernel in p.parts]
+        if len(paths) != 1:
+            raise ValueError("Missing or ambiguous mounted source")
+        previous = json.loads(paths[0].read_text())
+        if (previous.get("code_sha") != sha or previous.get("status") != "completed"
+            or previous.get("actual_cases") != cases or any(previous.get("workers", {}).values())):
+            raise ValueError("Mounted source identity mismatch")
+        found[key] = paths[0].parent
+    meta = PRIVATE / "meta"
+    meta.mkdir()
+    items = [
+        ("v30", "s1-synthetic-v30/train/manifest.json", "v30-train.json"),
+        ("v30", "s1-synthetic-v30/validation/manifest.json", "v30-validation.json"),
+        ("v17", "expanded-alignment/ko_train/manifest.json", "v17-train.json"),
+        ("v17", "expanded-alignment/ko_guard/manifest.json", "v17-guard.json"),
+        ("v24", "ko-factorial-v24/ko/manifest.json", "v24-ko.json"),
+        ("v31", "s1-synthetic-v31/new-text-plan.json", "v31-plan.json"),
+    ]
+    for key, src, dst in items:
+        shutil.copyfile(found[key] / src, meta / dst)
+    return meta, json.loads((found["v24"] / "s1-next-result.json").read_text())["checkpoint_sha256"]
+
+
+def run(request, report):
+    if request["profile"] != PROFILE or request["source_kernel"] != "pymood1/gpt-sovits-s1-next-46582762591":
+        raise ValueError("Wrong launch profile")
+    meta, expected = mount_meta()
+    report["stage"] = "checkout"
+    sha = request["code_sha"]
+    ROOT.mkdir(parents=True, exist_ok=False)
+
+    def git(*args):
+        return subprocess.check_output(["git", "-C", str(ROOT), *args], text=True,
+                                       stderr=subprocess.STDOUT, timeout=300).strip()
+
+    git("init")
+    git("fetch", "--depth", "1", "https://github.com/pymood1/GPT-SoVITS-improve.git", sha)
+    git("checkout", "--detach", "FETCH_HEAD")
+    if git("rev-parse", "HEAD") != sha:
+        raise ValueError("Code pin mismatch")
+    env = dict(os.environ, HF_HOME="/kaggle/tmp/huggingface", TMPDIR="/kaggle/tmp",
+               PYTHONUNBUFFERED="1", PYTHONPATH=os.pathsep.join([str(ROOT), str(ROOT / "GPT_SoVITS")]),
+               OMP_NUM_THREADS="2", MKL_NUM_THREADS="2", CUDA_VISIBLE_DEVICES="0")
+    os.environ["HF_HOME"] = env["HF_HOME"]
+    report["stage"] = "runtime_setup"
+    setup = ROOT / "tools/colab_fast_setup.py"
+    original = setup.read_bytes()
+
+    def quiet(label, argv, timeout):
+        with (PRIVATE / (label + ".log")).open("w") as log:
+            p = subprocess.run(argv, cwd=ROOT, env=env, check=False,
+                               stdout=log, stderr=subprocess.STDOUT, timeout=timeout)
+        if p.returncode:
+            report["worker_exit"] = p.returncode
+            raise RuntimeError("Private worker failed")
+
+    try:
+        setup.write_bytes(original.replace(b"/content/", b"/kaggle/tmp/"))
+        quiet("setup", [sys.executable, "-u", str(setup)], 2000)
+    finally:
+        setup.write_bytes(original)
+    shutil.rmtree("/kaggle/tmp/gpt_sovits_downloads", ignore_errors=True)
+    gpus = subprocess.check_output(["nvidia-smi","--query-gpu=name","--format=csv,noheader"], text=True).splitlines()
+    if not gpus or "T4" not in gpus[0]:
+        raise ValueError("Expected T4")
+    report["stage"] = "checkpoint_preflight"
+    sys.path[:0] = [str(ROOT), str(ROOT / "GPT_SoVITS")]
+    os.chdir(ROOT)
+    from huggingface_hub import hf_hub_download
+    from tools.kaggle_s1_s2_acoustic_cfg import ensure_frontend_resources
+    remote_revision = "8f8857563c040d542de108a2c18b0425abd6c9c5"
+    pretrained = ROOT / "GPT_SoVITS/pretrained_models"
+    for relative in ("v2Pro/s2Gv2ProPlus.pth","sv/pretrained_eres2netv2w24s4ep4.ckpt"):
+        cached = hf_hub_download("lj1995/GPT-SoVITS", relative, revision=remote_revision)
+        dest = pretrained / relative
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(cached, dest)
+
+    wanted = {"s1v3.ckpt", "v2Pro/s2Gv2ProPlus.pth", "gsv-v5-pretrained/s2Gv5dev.pth",
+              "gsv-v5-pretrained/vocoder.pth"}
+    if set(expected) != wanted:
+        raise ValueError("Unexpected control checkpoint keys")
+    checks = {}
+    for name in sorted(wanted):
+        with (pretrained / name).open("rb") as f:
+            checks[name] = hashlib.file_digest(f, "sha256").hexdigest()
+    if checks != expected:
+        raise ValueError("Control checkpoint drift")
+    report["checkpoint_sha256"] = checks
+    libs = [str(p) for d in site.getsitepackages() for p in sorted(Path(d).glob("nvidia/*/lib"))]
+    libs += [str(p) for p in (Path("/usr/local/cuda/lib64"), Path("/usr/lib/x86_64-linux-gnu")) if p.is_dir()]
+    env["LD_LIBRARY_PATH"] = os.pathsep.join(dict.fromkeys(libs + [p for p in env.get("LD_LIBRARY_PATH","").split(":") if p]))
+    ensure_frontend_resources(env)
+
+    if not shutil.which("ffmpeg"):
+        quiet("ffmpeg", [sys.executable,"-m","pip","install","--disable-pip-version-check","imageio-ffmpeg"], 180)
+    report["stage"] = "render"
+    export = PRIVATE / "render"
+    quiet("render", [sys.executable, "-u", "-m", "tools.s1_v33_worker", str(meta), str(export), sha], 3600)
+    sealed = json.loads((export / "private-result.json").read_text())
+    panel = sealed["panel"]
+    report["cfm_synthesis_performed"] = True
+    report["stage"] = "score"
+    from tools.s1_v33_scores import run as score
+    report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env)
+    report["panel"] = {k: panel[k] for k in ("manifest_sha256", "seed", "phone_bands", "exclusions")}
+    report["waveform_metrics"] = sealed["waveforms"]
+    report["actual_cases"] = len(panel["cases"])
+    report["stage"] = "finished"
+    report["status"] = "completed"
+
+
+if __name__ == "__main__":
+    PRIVATE.mkdir(mode=0o700, parents=True, exist_ok=False)
+    report = dict(code_sha=REQUEST["code_sha"], profile=REQUEST["profile"], status="failed",
+                  stage="mount", actual_cases=0, training_performed=False,
+                  cfm_synthesis_performed=False)
+    try:
+        run(REQUEST, report)
+    except Exception as exc:
+        report["error_type"] = type(exc).__name__
+        (PRIVATE / "error.log").write_text(traceback.format_exc())
+    finally:
+        RESULT.write_text(json.dumps(report, allow_nan=False, indent=2))
+        print("V33", report["status"], report["stage"], report["actual_cases"], flush=True)

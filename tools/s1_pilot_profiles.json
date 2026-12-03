@@ -355,6 +355,17 @@
     ],
     "analysis": null
   },
+  "public-ko-paired-v33": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591",
+    "launcher": "tools/kaggle_s1_paired_v33.py",
+    "timeout_seconds": 10800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46639424243",
+      "pymood1/gpt-sovits-s1-next-45952006429",
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
   "public-ko-screened-scale-v32": {
     "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591",
     "launcher": "tools/kaggle_s1_screened_scale_v32.py",
