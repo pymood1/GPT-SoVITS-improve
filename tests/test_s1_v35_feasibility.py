@@ -42,3 +42,23 @@ class Feasibility(unittest.TestCase):
         self.assertEqual(out["matched_pairs"], 0)
         self.assertFalse(out["enough_for_pilot"])
         self.assertEqual(out["tested_targets"], 16)
+
+    def test_frontend_loader_does_not_eagerly_import_tts(self):
+        import subprocess
+        import sys
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as root:
+            package = Path(root) / "TTS_infer_pack"
+            package.mkdir()
+            (package / "__init__.py").write_text("raise RuntimeError('model imports forbidden')\n")
+            (package / "text_segmentation_method.py").write_text("value = 17\n")
+            (package / "TextPreprocessor.py").write_text(
+                "from TTS_infer_pack.text_segmentation_method import value\n"
+                "class TextPreprocessor: count = value\n")
+            worker = (
+                "from pathlib import Path; from tools.s1_v35_feasibility import frontend_class; "
+                "import sys; assert frontend_class(Path(sys.argv[1])).count == 17; "
+                "assert 'TTS_infer_pack.TTS' not in sys.modules")
+            got = subprocess.run([sys.executable, "-c", worker, root], text=True, capture_output=True)
+            self.assertEqual(got.returncode, 0, got.stderr)

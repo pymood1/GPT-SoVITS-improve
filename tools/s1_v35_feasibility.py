@@ -32,16 +32,31 @@ def public_report(cal, aud, *, expected_digest=V33_MANIFEST):
                 training_performed=False)
 
 
-def run(meta):
+def frontend_class(package_root):
+    """Use the real frontend without the package's eager renderer import."""
     import sys
+    from importlib.machinery import ModuleSpec
+    from importlib.util import module_from_spec
+
+    cls_package = "TTS_infer_pack"
+    source = package_root / cls_package
+    if cls_package in sys.modules or not (source / "TextPreprocessor.py").is_file():
+        raise RuntimeError("Expected isolated CPU frontend process")
+    sys.path.insert(0, str(package_root))
+    spec = ModuleSpec(cls_package, loader=None, is_package=True)
+    spec.submodule_search_locations = [str(source)]
+    sys.modules[cls_package] = module_from_spec(spec)
+    from TTS_infer_pack.TextPreprocessor import TextPreprocessor
+    return TextPreprocessor
+
+
+def run(meta):
     import torch
     from tools.s1_cv22_audio_preflight import download
     from tools.s1_v33_worker import decode_source, eligible_prompts, inventory
     from tools.s1_waveform_frontend import ensure_worker_nltk
 
-    # Match the production worker's import root, without loading TTS weights.
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "GPT_SoVITS"))
-    from TTS_infer_pack.TextPreprocessor import TextPreprocessor
+    TextPreprocessor = frontend_class(Path(__file__).resolve().parents[1] / "GPT_SoVITS")
     ensure_worker_nltk()
     front = TextPreprocessor(None, None, torch.device("cpu"),
                              use_multilingual_bert=False, is_half=False)
