@@ -80,7 +80,19 @@ jobs:
           print(json.dumps(r,indent=2))
           print("S1_NEXT_RESULT_END")
           PY
-          if python -c 'import json; assert json.load(open("tools/s1_next_pilot_request.json"))["profile"]=="public-ko-v30-generalization-recover"'; then
+          if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v32-asr-recover")'; then
+            timeout 180 python - "$KERNEL" "$RUNNER_TEMP/observe" <<'PY'
+          import shutil,sys
+          from pathlib import Path
+          import kagglehub
+          root=Path(sys.argv[2])
+          for name in ("screen-audit-asr.json","screen-audit-xlsr.json"):
+              p=Path(kagglehub.notebook_output_download(sys.argv[1]+"/versions/1",path="s1-screened-v32-workers/"+name))
+              assert p.is_file() and 0<p.stat().st_size<2_000_000
+              shutil.copyfile(p,root/name)
+          PY
+            python tools/s1_v32_asr_recovery.py --root "$RUNNER_TEMP/observe"
+          elif python -c 'import json; assert json.load(open("tools/s1_next_pilot_request.json"))["profile"]=="public-ko-v30-generalization-recover"'; then
             timeout 180 python - "$KERNEL" "$RUNNER_TEMP/observe" <<'PY'
           import shutil,sys
           from pathlib import Path
@@ -190,6 +202,7 @@ jobs:
             ${{ runner.temp }}/observe/s1-next-result.json
             ${{ runner.temp }}/observe/screening.json
             ${{ runner.temp }}/observe/generalization.json
+            ${{ runner.temp }}/observe/v32-asr-overlap.json
             ${{ runner.temp }}/observe/v31-audit.json
             ${{ runner.temp }}/observe/v31-ratio.json
             ${{ runner.temp }}/observe/short-real-summary.json
