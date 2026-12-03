@@ -10,7 +10,7 @@ jobs:
   request:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'research/s1-next-distillation-20261126'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 24
     outputs:
       submit: ${{ steps.request.outputs.submit }}
       observe: ${{ steps.request.outputs.observe }}
@@ -76,9 +76,10 @@ jobs:
           r=json.loads(Path(sys.argv[1]).read_text())
           req=json.loads(Path("tools/s1_next_pilot_request.json").read_text())
           assert r["code_sha"]==req["expected_result_sha"] and r["status"]=="completed"
-          print("S1_NEXT_RESULT_BEGIN")
-          print(json.dumps(r,indent=2))
-          print("S1_NEXT_RESULT_END")
+          if req["profile"]!="public-ko-v35-feasibility-recover":
+              print("S1_NEXT_RESULT_BEGIN")
+              print(json.dumps(r,indent=2))
+              print("S1_NEXT_RESULT_END")
           PY
           if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v32-asr-recover")'; then
             timeout 180 python - "$KERNEL" "$RUNNER_TEMP/observe" <<'PY'
@@ -133,7 +134,7 @@ jobs:
               shutil.copyfile(p,root/f"old-gpu{i}.jsonl")
           PY
             python tools/s1_v31_ratio_calibration.py --root "$RUNNER_TEMP/observe"
-          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-short-real-inventory-recover","public-ko-cv17-short-real-inventory-recover","public-ko-short-source-survey-recover","public-ko-cv22-short-real-inventory-recover"))'; then
+          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-short-real-inventory-recover","public-ko-cv17-short-real-inventory-recover","public-ko-short-source-survey-recover","public-ko-cv22-short-real-inventory-recover","public-ko-v35-feasibility-recover"))'; then
             # Private split identities require authenticated recovery, but only
             # public parquet metadata is scanned. No GPU submission.
             python -m pip install --disable-pip-version-check pyarrow huggingface_hub fsspec
@@ -160,7 +161,14 @@ jobs:
               assert p.is_file() and 0<p.stat().st_size<20_000_000
               shutil.copyfile(p,root/local)
           PY
-            if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-short-real-inventory-recover")'; then
+            if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v35-feasibility-recover")'; then
+              rm -f "$RUNNER_TEMP/observe/s1-next-result.json"
+              python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu 'torch==2.7.1'
+              python -m pip install --disable-pip-version-check 'numpy<2' scipy tqdm 'transformers>=4.51,<5' 'huggingface_hub>=0.32,<1' sentencepiece                 cn2an pypinyin g2p_en wordsegment nltk jieba_fast jieba chardet imageio-ffmpeg                 split-lang 'fast_langdetect>=1.0.1' g2pk2 ko_pron jamo python_mecab_ko PyYAML                 pyopenjtalk ToJyutping opencc
+              CUDA_VISIBLE_DEVICES="" PYTHONPATH=.:GPT_SoVITS OMP_NUM_THREADS=2 MKL_NUM_THREADS=2                 timeout 850 python -m tools.s1_v35_feasibility "$RUNNER_TEMP/observe" > "$RUNNER_TEMP/v35-feasibility.json"
+              cat "$RUNNER_TEMP/v35-feasibility.json"
+              mv "$RUNNER_TEMP/v35-feasibility.json" "$RUNNER_TEMP/observe/v35-feasibility.json"
+            elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-short-real-inventory-recover")'; then
               timeout 300 python tools/s1_short_real_inventory.py --root "$RUNNER_TEMP/observe"
             elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-cv17-short-real-inventory-recover")'; then
               timeout 180 python tools/s1_cv17_short_real_inventory.py --root "$RUNNER_TEMP/observe"
@@ -211,6 +219,7 @@ jobs:
             ${{ runner.temp }}/observe/short-source-survey.json
             ${{ runner.temp }}/observe/cv22-short-summary.json
             ${{ runner.temp }}/observe/cv22-audio-summary.json
+            ${{ runner.temp }}/observe/v35-feasibility.json
           if-no-files-found: ignore
           retention-days: 14
   pilot:
