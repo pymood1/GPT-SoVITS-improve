@@ -14,6 +14,7 @@ PRIVATE = Path("/kaggle/tmp/v33-private")
 RESULT = Path("/kaggle/working/s1-next-result.json")
 PROFILE = "public-ko-paired-v33"
 GAIN_PROFILE = "public-ko-oracle-gain-v34"
+PROMPT_PROFILE = "public-ko-reference-speaker-v35"
 SOURCES = {
     "v30": (46582762591, "0bf6dce581ab6d688eecdfa22b3a837a779ac279", 1000),
     "v31": (46639424243, "d77f2f4971c3e72f98707b14cb4aa35416c8382c", 3000),
@@ -49,9 +50,17 @@ def mount_meta():
     return meta, json.loads((found["v24"] / "s1-next-result.json").read_text())["checkpoint_sha256"]
 
 
-def run(request, report):
-    if request["profile"] not in (PROFILE, GAIN_PROFILE) or request["source_kernel"] != "pymood1/gpt-sovits-s1-next-46582762591":
+def study_switches(profile):
+    modes = {PROFILE: [], GAIN_PROFILE: ["--gain-study"], PROMPT_PROFILE: ["--prompt-study"]}
+    if profile not in modes:
         raise ValueError("Wrong launch profile")
+    return modes[profile]
+
+
+def run(request, report):
+    switches = study_switches(request["profile"])
+    if request["source_kernel"] != "pymood1/gpt-sovits-s1-next-46582762591":
+        raise ValueError("Wrong launch source")
     meta, expected = mount_meta()
     report["stage"] = "checkout"
     sha = request["code_sha"]
@@ -124,9 +133,9 @@ def run(request, report):
         quiet("ffmpeg", [sys.executable,"-m","pip","install","--disable-pip-version-check","imageio-ffmpeg"], 180)
     report["stage"] = "render"
     export = PRIVATE / "render"
-    gain_study = request["profile"] == GAIN_PROFILE
-    quiet("render", [sys.executable,"-u","-m","tools.s1_v33_worker",str(meta),str(export),sha]
-          + (["--gain-study"] if gain_study else []), 3600)
+    gain_study = switches == ["--gain-study"]
+    prompt_study = switches == ["--prompt-study"]
+    quiet("render", [sys.executable,"-u","-m","tools.s1_v33_worker",str(meta),str(export),sha] + switches, 3600)
     sealed = json.loads((export / "private-result.json").read_text())
     panel = sealed["panel"]
     report["cfm_synthesis_performed"] = True
@@ -140,9 +149,20 @@ def run(request, report):
             raise ValueError("Incomplete gain audit")
         report["gain_audit"] = audit
         report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env, arms=GAIN_ARMS)
+    elif prompt_study:
+        from tools.s1_v34_gain import V33_MANIFEST
+        from tools.s1_v35_panel import ARMS, V35_CASES, V35_PAIR_MANIFEST
+        if (len(panel["cases"]) != V35_CASES
+                or panel["parent_manifest_sha256"] != V33_MANIFEST
+                or panel["pair_manifest_sha256"] != V35_PAIR_MANIFEST):
+            raise ValueError("Unexpected V35 panel")
+        report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env, arms=ARMS)
     else:
         report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env)
     report["panel"] = {k: panel[k] for k in ("manifest_sha256", "seed", "phone_bands", "exclusions")}
+    if prompt_study:
+        for k in ("parent_manifest_sha256", "pair_manifest_sha256"):
+            report["panel"][k] = panel[k]
     report["waveform_metrics"] = sealed["waveforms"]
     report["actual_cases"] = len(panel["cases"])
     report["stage"] = "finished"

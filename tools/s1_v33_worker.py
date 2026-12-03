@@ -53,7 +53,9 @@ def inventory(meta):
     return cal, aud
 
 
-def main(meta, output, revision, *, gain_study=False):
+def main(meta, output, revision, *, gain_study=False, prompt_study=False):
+    if gain_study and prompt_study:
+        raise ValueError("Studies must vary only one factor")
     import torch
     from TTS_infer_pack.TTS import TTS, TTS_Config
     from tools.evaluate_s1_next_waveforms import features
@@ -70,14 +72,22 @@ def main(meta, output, revision, *, gain_study=False):
     cal = [r for r in cal if r["id"] in prompts]
     audio = download(cal + aud)
     paths = {}
+    durations = {}
     for ix, row in enumerate(cal):
         path = output / f"prompt-{ix:03}.wav"
         pcm, sr = decode_source(audio[row["clip"]], path)
         if 3.05 <= len(pcm) / sr <= 4.85:
             paths[row["id"]] = path
+            durations[row["id"]] = len(pcm) / sr
     cal = [row for row in cal if row["id"] in paths]
     if not cal:
         raise ValueError("No decoded prompts satisfy bounds")
+    if prompt_study:
+        for row in aud:
+            path = output / f"audit-{len(paths):03}.wav"
+            pcm, sr = decode_source(audio[row["clip"]], path)
+            paths[row["id"]] = path
+            durations[row["id"]] = len(pcm) / sr
 
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
@@ -102,22 +112,38 @@ def main(meta, output, revision, *, gain_study=False):
                     raise ValueError("Korean frontend BERT contract changed")
                 cached[row["id"]] = x, bert
                 cols[row["id"]] = dict(row, phone_count=int(x.shape[-1]))
-        panel = freeze_panel([cols[r["id"]] for r in cal], [cols[r["id"]] for r in aud])
-        if len(panel["cases"]) != 16:
-            raise ValueError("Panel did not reach 16 distinct audit speakers")
+                if prompt_study:
+                    cols[row["id"]]["decoded_seconds"] = durations[row["id"]]
+        cal_features = [cols[r["id"]] for r in cal]
+        aud_features = [cols[r["id"]] for r in aud]
         gain_audit = [] if gain_study else None
-        if gain_study:
-            confirm_panel(panel)
-        arms = GAIN_ARMS if gain_study else ARMS
+        if prompt_study:
+            from tools.s1_v35_panel import ARMS as prompt_arms, freeze_prompt_panel
+            from tools.s1_v35_renderer import render_v5_same_cross
+            panel = freeze_prompt_panel(cal_features, aud_features)
+            arms = prompt_arms
+        else:
+            panel = freeze_panel(cal_features, aud_features)
+            if len(panel["cases"]) != 16:
+                raise ValueError("Panel did not reach 16 distinct audit speakers")
+            if gain_study:
+                confirm_panel(panel)
+            arms = GAIN_ARMS if gain_study else ARMS
         by_id = {r["id"]: r for r in aud}
         def load_raw(target):
             row_id = target["id"]
+            if prompt_study:
+                from scipy.io import wavfile
+                sr, pcm = wavfile.read(paths[row_id])
+                return pcm, int(sr)
             path = output / f"target-{len(paths):03}.wav"
             paths[row_id] = path
             return decode_source(audio[by_id[row_id]["clip"]], path)
         def frontend(row):
             return paths[row["id"]], *cached[row["id"]]
         def render(case):
+            if prompt_study:
+                return render_v5_same_cross(e, frontend, case)
             return render_v5_pair(e, model, frontend, case, gain_audit=gain_audit)
         request, metrics = materialize(panel, load_raw, render, output / "wav", arms=arms)
     (output / "private-result.json").write_text(json.dumps(
@@ -129,6 +155,8 @@ if __name__ == "__main__":
     p.add_argument("meta", type=Path)
     p.add_argument("output", type=Path)
     p.add_argument("revision")
-    p.add_argument("--gain-study",action="store_true")
+    study = p.add_mutually_exclusive_group()
+    study.add_argument("--gain-study", action="store_true")
+    study.add_argument("--prompt-study", action="store_true")
     a = p.parse_args()
-    main(a.meta, a.output, a.revision, gain_study=a.gain_study)
+    main(a.meta, a.output, a.revision, gain_study=a.gain_study, prompt_study=a.prompt_study)

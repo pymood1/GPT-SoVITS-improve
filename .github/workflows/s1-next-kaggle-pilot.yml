@@ -256,6 +256,8 @@ jobs:
           python -m py_compile tools/s1_s2_acoustic_tail.py tools/kaggle_s1_s2_acoustic_tail.py tools/acoustic_noise_probe.py
           PYTHONPATH=.:GPT_SoVITS python tools/s1_s2_acoustic_tail.py --selftest
           python -m pip install scipy
+          python -m py_compile tools/s1_v33_worker.py tools/kaggle_s1_paired_v33.py tools/s1_v35_panel.py tools/s1_v35_renderer.py
+          python -m unittest discover -s tests -p 'test_s1_v35*.py'
           python -m py_compile tools/acoustic_spectral_compare.py tools/s1_s2_cross_version.py tools/kaggle_s1_s2_cross_version.py
           PYTHONPATH=. python tools/acoustic_spectral_compare.py
           python tools/acoustic_periodicity_probe.py
