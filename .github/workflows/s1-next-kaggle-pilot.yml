@@ -20,6 +20,9 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Check explicit request and pin source
         id: request
         env:
@@ -163,7 +166,7 @@ jobs:
           PY
             if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v35-feasibility-recover")'; then
               rm -f "$RUNNER_TEMP/observe/s1-next-result.json"
-              python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu 'torch==2.7.1'
+              python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu 'torch==2.10.0+cpu'
               python -m pip install --disable-pip-version-check 'numpy<2' scipy tqdm 'transformers>=4.51,<5' 'huggingface_hub>=0.32,<1' sentencepiece                 cn2an pypinyin g2p_en wordsegment nltk jieba_fast jieba chardet imageio-ffmpeg                 split-lang 'fast_langdetect>=1.0.1' g2pk2 ko_pron jamo python_mecab_ko PyYAML                 pyopenjtalk ToJyutping opencc
               CUDA_VISIBLE_DEVICES="" PYTHONPATH=.:GPT_SoVITS OMP_NUM_THREADS=2 MKL_NUM_THREADS=2                 timeout 850 python -m tools.s1_v35_feasibility "$RUNNER_TEMP/observe" > "$RUNNER_TEMP/v35-feasibility.json"
               cat "$RUNNER_TEMP/v35-feasibility.json"

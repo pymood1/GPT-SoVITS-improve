@@ -85,5 +85,11 @@ if __name__ == "__main__":
         with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
             result = run(args.private_manifest_root)
         print(json.dumps(result, sort_keys=True, allow_nan=False))
+    except ModuleNotFoundError as exc:
+        import re
+        name = exc.name or ""
+        if not re.fullmatch(r"[a-zA-Z0-9_.]{1,80}", name):
+            name = "unknown"
+        raise SystemExit(f"V35 feasibility failed (missing module: {name}); no pair report") from None
     except Exception as exc:
         raise SystemExit(f"V35 feasibility failed ({type(exc).__name__}); no pair report") from None
