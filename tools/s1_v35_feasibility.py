@@ -17,12 +17,17 @@ def _v33_cal(cal):
             and MIN_SEC <= r["decoded_seconds"] <= MAX_SEC]
 
 
-def public_report(cal, aud, *, expected_digest=V33_MANIFEST):
+def locked_plan(cal, aud, *, expected_digest=V33_MANIFEST):
     cal = _v33_cal(cal)
     panel = freeze_panel(cal, aud)
     if panel["manifest_sha256"] != expected_digest or len(panel["cases"]) != 16:
         raise ValueError("Could not reconstruct locked V33 panel")
     plan = plan_pairs([r["target"] for r in panel["cases"]], aud, cal)
+    return panel, plan, cal
+
+
+def public_report(cal, aud, *, expected_digest=V33_MANIFEST):
+    panel, plan, _ = locked_plan(cal, aud, expected_digest=expected_digest)
     return dict(status="completed", locked_panel_sha256=panel["manifest_sha256"],
                 pair_manifest_sha256=plan["pair_manifest_sha256"],
                 matched_pairs=len(plan["pairs"]), tested_targets=plan["tested_targets"],
