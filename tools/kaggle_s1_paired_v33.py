@@ -21,6 +21,7 @@ NATIVE_BOUNDARY_PROFILE = "public-ko-native-boundary-factorial-v38"
 SEOUL_PROFILE = "public-ko-seoul-native-factorial-v39"
 STAGE_PROFILE = "public-ko-seoul-native-export-v41"
 TAG_PROFILE = "public-ko-seoul-reference-tag-v43"
+BENCH_PROFILE = "public-ko-seoul-release-v1-benchmark-v44"
 SOURCES = {
     "v30": (46582762591, "0bf6dce581ab6d688eecdfa22b3a837a779ac279", 1000),
     "v31": (46639424243, "d77f2f4971c3e72f98707b14cb4aa35416c8382c", 3000),
@@ -58,7 +59,7 @@ def mount_meta():
 
 def study_switches(profile):
     modes = {PROFILE: [], GAIN_PROFILE: ["--gain-study"], PROMPT_PROFILE: ["--prompt-study"],
-             RECIPROCAL_PROFILE: [], NATIVE_REF_PROFILE: [], NATIVE_BOUNDARY_PROFILE: ["--factorial"], SEOUL_PROFILE: [], STAGE_PROFILE: [], TAG_PROFILE: []}
+             RECIPROCAL_PROFILE: [], NATIVE_REF_PROFILE: [], NATIVE_BOUNDARY_PROFILE: ["--factorial"], SEOUL_PROFILE: [], STAGE_PROFILE: [], TAG_PROFILE: [], BENCH_PROFILE: []}
     if profile not in modes:
         raise ValueError("Wrong launch profile")
     return modes[profile]
@@ -66,6 +67,9 @@ def study_switches(profile):
 
 def worker_command(profile, meta, export, code):
     opts = study_switches(profile)
+    if profile == BENCH_PROFILE:
+        return [sys.executable,"-u","-m","tools.s1_v44_release_worker",str(ROOT),str(meta),
+                str(export),str(PRIVATE/"seoul")]
     if profile in (SEOUL_PROFILE, STAGE_PROFILE, TAG_PROFILE):
         command=[sys.executable,"-u","-m","tools.s1_v39_worker",str(meta),str(export),code,str(PRIVATE/"seoul")]
         return command + {STAGE_PROFILE:["--stage-probe"],TAG_PROFILE:["--tag-probe"]}.get(profile,[])
@@ -167,7 +171,8 @@ def run(request, report):
         quiet("ffmpeg", [sys.executable,"-m","pip","install","--disable-pip-version-check","imageio-ffmpeg"], 180)
     staged = request["profile"] == STAGE_PROFILE
     tagged = request["profile"] == TAG_PROFILE
-    seoul = request["profile"] in (SEOUL_PROFILE, STAGE_PROFILE, TAG_PROFILE)
+    bench = request["profile"] == BENCH_PROFILE
+    seoul = request["profile"] in (SEOUL_PROFILE, STAGE_PROFILE, TAG_PROFILE, BENCH_PROFILE)
     if seoul:
         report["stage"] = "seoul_source"
         quiet("seoul-deps", [sys.executable,"-m","pip","install","--disable-pip-version-check","soundfile"],180)
@@ -188,6 +193,20 @@ def run(request, report):
             if safe is not None:
                 report["worker_diagnostic"] = safe
         raise
+    if bench:
+        from tools.s1_v39_panel import LABEL_SHA, SOUND_SHA, LOCK_SHA
+        from tools.s1_v44_release_bench import ARMS, CASE_COUNT, SEEDS, summarize
+        from tools.s1_v33_scores import run as score
+        plan=json.loads((export/"v44-private.json").read_text())
+        report["stage"]="score"
+        scored=score(plan["panel"],plan["request"],ROOT,PRIVATE/"score",env,arms=ARMS)
+        result=summarize(scored,plan["diagnostics"])
+        report.update(status="completed",stage="finished",actual_cases=CASE_COUNT,
+                      actual_seed_pairs=CASE_COUNT*len(SEEDS),cfm_synthesis_performed=True,
+                      native_s1_inference_performed=True,release_pins=plan["pins"],
+                      source=dict(label_sha256=LABEL_SHA,sound_sha256=SOUND_SHA,panel_lock_sha256=LOCK_SHA),
+                      paired_release_benchmark=result)
+        return
     if staged or tagged:
         from tools.s1_v39_panel import LABEL_SHA, SOUND_SHA, LOCK_SHA
         from tools.s1_v41_observer import LIMIT

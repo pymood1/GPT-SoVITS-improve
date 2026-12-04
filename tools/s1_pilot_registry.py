@@ -21,7 +21,10 @@ def load():
             raise ValueError("Invalid profile")
         if set(spec)!={"source_kernel","launcher","timeout_seconds","extra_sources","analysis"}:
             raise ValueError("Invalid profile fields")
-        if not match(KERNEL,spec["source_kernel"]) or any(not match(KERNEL,x) for x in spec["extra_sources"]):
+        allowed_v1=(profile=="public-ko-seoul-release-v1-benchmark-v44" and
+                    spec["extra_sources"].count("pymood1/gpt-sovits-research-45733209444")==1)
+        if not match(KERNEL,spec["source_kernel"]) or any(not match(KERNEL,x) and not (
+                allowed_v1 and x=="pymood1/gpt-sovits-research-45733209444") for x in spec["extra_sources"]):
             raise ValueError("Invalid kernel")
         if len(set([spec["source_kernel"]]+spec["extra_sources"]))!=1+len(spec["extra_sources"]):
             raise ValueError("Duplicate kernel")
