@@ -101,7 +101,12 @@ def public_report(plan, *, measured_rows, old_v36_speakers):
                 synthesis_performed=False, training_performed=False)
 
 
-def prepare(meta):
+def select_frontend(loaded_frontend, isolated_loader):
+    """The isolation loader is only valid before the TTS package is imported."""
+    return loaded_frontend if loaded_frontend is not None else isolated_loader()
+
+
+def prepare(meta, *, loaded_frontend=None):
     import torch
     from text.symbols2 import pu_symbols, symbols
     from tools.s1_cv22_audio_preflight import download
@@ -109,7 +114,8 @@ def prepare(meta):
     from tools.s1_v36_panel import V36_PAIR_MANIFEST
     from tools.s1_waveform_frontend import ensure_worker_nltk
 
-    cls = frontend_class(Path(__file__).resolve().parents[1] / "GPT_SoVITS")
+    cls = select_frontend(loaded_frontend,
+                          lambda: frontend_class(Path(__file__).resolve().parents[1] / "GPT_SoVITS"))
     ensure_worker_nltk()
     front = cls(None, None, torch.device("cpu"), use_multilingual_bert=False, is_half=False)
     ignore = {symbols.index(x) for x in (*pu_symbols, "_") if x in symbols}

@@ -67,6 +67,21 @@ def worker_command(profile, meta, export, code):
     return [sys.executable, "-u", "-m", name, str(meta), str(export), code] + opts
 
 
+def safe_v37_diagnostic(path):
+    from tools.s1_v37_worker import KINDS, PHASES
+    if not path.is_file() or path.stat().st_size > 256:
+        return None
+    try:
+        data = json.loads(path.read_text())
+    except (ValueError, OSError):
+        return None
+    if (type(data) is not dict or set(data) != {"phase", "kind"}
+            or any(type(v) is not str for v in data.values())
+            or data["phase"] not in PHASES or data["kind"] not in KINDS):
+        return None
+    return data
+
+
 def run(request, report):
     switches = study_switches(request["profile"])
     if request["source_kernel"] != "pymood1/gpt-sovits-s1-next-46582762591":
@@ -147,7 +162,15 @@ def run(request, report):
     prompt_study = switches == ["--prompt-study"]
     reciprocal = request["profile"] == RECIPROCAL_PROFILE
     native_ref = request["profile"] == NATIVE_REF_PROFILE
-    quiet("render", worker_command(request["profile"], meta, export, sha), 3600)
+    try:
+        quiet("render", worker_command(request["profile"], meta, export, sha), 3600)
+    except Exception:
+        if native_ref:
+            from tools.s1_v37_worker import DIAGNOSTIC
+            safe = safe_v37_diagnostic(PRIVATE / DIAGNOSTIC)
+            if safe is not None:
+                report["worker_diagnostic"] = safe
+        raise
     sealed = json.loads((export / "private-result.json").read_text())
     panel = sealed["panel"]
     report["cfm_synthesis_performed"] = True

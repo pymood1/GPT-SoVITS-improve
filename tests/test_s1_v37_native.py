@@ -70,3 +70,22 @@ class Native(unittest.TestCase):
         self.assertTrue(decision(aggregate)["eligible_for_larger_holdout"])
         with self.assertRaises(ValueError):
             panel_from_lock([], dict(eligible=True, units=cases, manifest_sha256=LOCK_SHA))
+
+    def test_preloaded_renderer_uses_its_actual_frontend_without_isolation_shim(self):
+        from tools.s1_v37_feasibility import select_frontend
+        class AlreadyLoaded:
+            pass
+        def must_not_call():
+            raise AssertionError("The CPU-only shim rejects an already-imported renderer")
+        self.assertIs(select_frontend(AlreadyLoaded, must_not_call), AlreadyLoaded)
+        self.assertIs(select_frontend(None, lambda: AlreadyLoaded), AlreadyLoaded)
+
+    def test_worker_exports_only_fixed_diagnostic_fields(self):
+        from tempfile import TemporaryDirectory
+        from tools.s1_v37_worker import record_failure
+        with TemporaryDirectory() as td:
+            p = Path(td) / "v37-worker-diagnostic.json"
+            record_failure(p, "panel_lock", RuntimeError("private transcript"))
+            self.assertEqual(launch.safe_v37_diagnostic(p), dict(phase="panel_lock", kind="RuntimeError"))
+            p.write_text('{"phase":"panel_lock","kind":"RuntimeError","text":"private"}')
+            self.assertIsNone(launch.safe_v37_diagnostic(p))

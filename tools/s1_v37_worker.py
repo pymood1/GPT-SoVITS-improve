@@ -5,17 +5,35 @@ import tempfile
 from pathlib import Path
 
 
-def main(meta, output, revision):
+DIAGNOSTIC = "v37-worker-diagnostic.json"
+PHASES = frozenset(("imports", "preflight", "panel_lock", "decode", "model_load", "native_render", "seal"))
+KINDS = frozenset(("ImportError", "ModuleNotFoundError", "ValueError", "RuntimeError",
+                   "OSError", "TimeoutError", "TimeoutExpired", "AssertionError",
+                   "TypeError", "KeyError", "IndexError", "other"))
+
+
+def record_failure(path, phase, exc):
+    if phase not in PHASES:
+        raise ValueError("Invalid fixed phase")
+    kind = type(exc).__name__
+    path.write_text(json.dumps(dict(phase=phase, kind=kind if kind in KINDS else "other")))
+
+
+def execute(meta, output, revision, state):
     import torch
     from TTS_infer_pack.TTS import TTS, TTS_Config
+    from TTS_infer_pack.TextPreprocessor import TextPreprocessor
     from tools.s1_synthetic_mixed_v30 import assets_for
     from tools.s1_v33_waveforms import materialize
     from tools.s1_v33_worker import decode_source
     from tools.s1_v37_feasibility import prepare
     from tools.s1_v37_native import ARMS, native_pair, panel_from_lock
 
-    observed, blobs, lock, _ = prepare(meta)
+    state["phase"] = "preflight"
+    observed, blobs, lock, _ = prepare(meta, loaded_frontend=TextPreprocessor)
+    state["phase"] = "panel_lock"
     panel = panel_from_lock(observed, lock)  # Fail before loading models or synthesizing.
+    state["phase"] = "decode"
     by_id = {r["id"]: r for r in observed}
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
     paths, raw = {}, {}
@@ -28,6 +46,7 @@ def main(meta, output, revision):
                 raw[i] = waveform
             paths[i] = path
 
+    state["phase"] = "model_load"
     torch.backends.cuda.matmul.allow_tf32 = False
     torch.backends.cudnn.allow_tf32 = False
     torch.set_float32_matmul_precision("highest")
@@ -40,11 +59,21 @@ def main(meta, output, revision):
         engine.text_preprocessor.multilingual_bert = None
         if engine.precision != torch.float32:
             raise ValueError("Unexpected TTS precision")
+        state["phase"] = "native_render"
         with torch.inference_mode():
             request, stats = materialize(panel, lambda r: raw[r["id"]],
                                          lambda c: native_pair(engine,c,paths), output / "wav", arms=ARMS)
+    state["phase"] = "seal"
     (output / "private-result.json").write_text(json.dumps(
         dict(panel=panel, request=request, waveforms=stats), ensure_ascii=False, allow_nan=False))
+
+def main(meta, output, revision):
+    state = {"phase": "imports"}
+    try:
+        execute(meta, output, revision, state)
+    except Exception as exc:
+        record_failure(output.parent / DIAGNOSTIC, state["phase"], exc)
+        raise
 
 
 if __name__ == "__main__":
