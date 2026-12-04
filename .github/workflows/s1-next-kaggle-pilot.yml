@@ -79,7 +79,7 @@ jobs:
           r=json.loads(Path(sys.argv[1]).read_text())
           req=json.loads(Path("tools/s1_next_pilot_request.json").read_text())
           assert r["code_sha"]==req["expected_result_sha"] and r["status"]=="completed"
-          if req["profile"] in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover"):
+          if req["profile"] in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover"):
               Path(sys.argv[1]).unlink()
           else:
               print("S1_NEXT_RESULT_BEGIN")
@@ -139,7 +139,7 @@ jobs:
               shutil.copyfile(p,root/f"old-gpu{i}.jsonl")
           PY
             python tools/s1_v31_ratio_calibration.py --root "$RUNNER_TEMP/observe"
-          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-short-real-inventory-recover","public-ko-cv17-short-real-inventory-recover","public-ko-short-source-survey-recover","public-ko-cv22-short-real-inventory-recover","public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover"))'; then
+          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-short-real-inventory-recover","public-ko-cv17-short-real-inventory-recover","public-ko-short-source-survey-recover","public-ko-cv22-short-real-inventory-recover","public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover"))'; then
             # Private split identities require authenticated recovery, but only
             # public parquet metadata is scanned. No GPU submission.
             python -m pip install --disable-pip-version-check pyarrow huggingface_hub fsspec
@@ -166,10 +166,14 @@ jobs:
               assert p.is_file() and 0<p.stat().st_size<20_000_000
               shutil.copyfile(p,root/local)
           PY
-            if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover"))'; then
+            if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover"))'; then
               python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu 'torch==2.10.0+cpu'
               python -m pip install --disable-pip-version-check 'numpy<2' scipy tqdm 'transformers>=4.51,<5' 'huggingface_hub>=0.32,<1' sentencepiece                 cn2an pypinyin g2p_en wordsegment nltk jieba_fast jieba chardet imageio-ffmpeg                 split-lang 'fast_langdetect>=1.0.1' g2pk2 ko_pron jamo python_mecab_ko PyYAML                 pyopenjtalk ToJyutping opencc
-              if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v36-feasibility-recover")'; then
+              if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v37-feasibility-recover")'; then
+                CHECK=tools.s1_v37_feasibility
+                REPORT=v37-feasibility.json
+                python -m unittest discover -s tests -p "test_s1_v37*.py"
+              elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v36-feasibility-recover")'; then
                 CHECK=tools.s1_v36_feasibility
                 REPORT=v36-feasibility.json
               else
@@ -233,6 +237,7 @@ jobs:
             ${{ runner.temp }}/observe/cv22-audio-summary.json
             ${{ runner.temp }}/observe/v35-feasibility.json
             ${{ runner.temp }}/observe/v36-feasibility.json
+            ${{ runner.temp }}/observe/v37-feasibility.json
           if-no-files-found: ignore
           retention-days: 14
   pilot:
