@@ -19,7 +19,7 @@ def record_failure(path, phase, exc):
     path.write_text(json.dumps(dict(phase=phase, kind=kind if kind in KINDS else "other")))
 
 
-def execute(meta, output, revision, state):
+def execute(meta, output, revision, state, *, factorial=False):
     import torch
     from TTS_infer_pack.TTS import TTS, TTS_Config
     from TTS_infer_pack.TextPreprocessor import TextPreprocessor
@@ -28,11 +28,15 @@ def execute(meta, output, revision, state):
     from tools.s1_v33_worker import decode_source
     from tools.s1_v37_feasibility import prepare
     from tools.s1_v37_native import ARMS, native_pair, panel_from_lock
+    if factorial:
+        from tools.s1_v38_scores import ARMS, V37_PANEL_SHA
 
     state["phase"] = "preflight"
     observed, blobs, lock, _ = prepare(meta, loaded_frontend=TextPreprocessor)
     state["phase"] = "panel_lock"
     panel = panel_from_lock(observed, lock)  # Fail before loading models or synthesizing.
+    if factorial and panel["manifest_sha256"] != V37_PANEL_SHA:
+        raise ValueError("V38 requires exact previously scored V37 panel")
     state["phase"] = "decode"
     by_id = {r["id"]: r for r in observed}
     output.mkdir(mode=0o700, parents=True, exist_ok=False)
@@ -60,17 +64,30 @@ def execute(meta, output, revision, state):
         if engine.precision != torch.float32:
             raise ValueError("Unexpected TTS precision")
         state["phase"] = "native_render"
+        audit = []
+        def render(case):
+            if not factorial:
+                return native_pair(engine,case,paths)
+            from tools.s1_v37_native import native_pcm
+            from tools.s1_v38_boundary import run_factorial
+            refs = dict(base=case["baseline"], high=case["higher_overlap"])
+            def native(role):
+                ref = refs[role]
+                return native_pcm(engine, case, ref, paths[ref["id"]])
+            waves, controls = run_factorial(engine, native, render_seed=case["render_seed"])
+            audit.append(dict(case_id=case["case_id"], **controls))
+            return {arm: (wave.astype("float32")/32768., sr) for arm,(wave,sr) in waves.items()}
+
         with torch.inference_mode():
-            request, stats = materialize(panel, lambda r: raw[r["id"]],
-                                         lambda c: native_pair(engine,c,paths), output / "wav", arms=ARMS)
+            request, stats = materialize(panel, lambda r: raw[r["id"]], render, output / "wav", arms=ARMS)
     state["phase"] = "seal"
     (output / "private-result.json").write_text(json.dumps(
-        dict(panel=panel, request=request, waveforms=stats), ensure_ascii=False, allow_nan=False))
+        dict(panel=panel, request=request, waveforms=stats, boundary_audit=audit), ensure_ascii=False, allow_nan=False))
 
-def main(meta, output, revision):
+def main(meta, output, revision, *, factorial=False):
     state = {"phase": "imports"}
     try:
-        execute(meta, output, revision, state)
+        execute(meta, output, revision, state, factorial=factorial)
     except Exception as exc:
         record_failure(output.parent / DIAGNOSTIC, state["phase"], exc)
         raise
@@ -81,5 +98,6 @@ if __name__ == "__main__":
     parser.add_argument("meta", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("revision")
+    parser.add_argument("--factorial", action="store_true")
     args = parser.parse_args()
-    main(args.meta, args.output, args.revision)
+    main(args.meta, args.output, args.revision, factorial=args.factorial)

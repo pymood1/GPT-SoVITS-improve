@@ -50,6 +50,10 @@ def combine(panel, whisper, xlsr, speaker, *, arms=ARMS):
         scores[i, variant] for i in range(1, len(cases) + 1))
     speaker_summary[f"paired_{variant}_minus_{base}_mean"] = mean(
         scores[i, variant] - scores[i, base] for i in range(1, len(cases) + 1))
+    if len(arms) > 3:
+        speaker_summary["means_by_arm"] = {
+            a: mean(scores[i,a] for i in range(1,len(cases)+1)) for a in arms if a != "raw"
+        }
     return dict(recognizers=recognizers, cross_asr_denominator_mismatches=mismatches,
                 speaker=speaker_summary)
 

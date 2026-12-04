@@ -2,8 +2,6 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 
-import numpy as np
-
 ROLES = ("base", "high")
 CELLS = tuple(f"s1_{a}_s2_{b}" for b in ROLES for a in ROLES)
 
@@ -100,10 +98,11 @@ def _observe(engine, render, role, ops, *, expected=None, replacement=None, nois
         sr, wave = render(role)
     if len(observed) != 1:
         raise ValueError("Expected exactly one native vocoder call")
-    x = np.asarray(wave)
-    if (int(sr) != 48000 or x.ndim != 1 or x.dtype != np.int16 or not x.size or not np.any(x)):
+    x = memoryview(wave)
+    if (int(sr) != 48000 or x.ndim != 1 or x.format != "h" or not x.shape[0]
+            or not any(x.cast("B"))):
         raise ValueError("Unexpected native PCM output")
-    return observed[0], (x.copy(), int(sr))
+    return observed[0], (wave[:].copy() if hasattr(wave, "copy") else wave[:], int(sr))
 
 
 def run_factorial(engine, render, *, render_seed, ops=None):
@@ -125,7 +124,7 @@ def run_factorial(engine, render, *, render_seed, ops=None):
     for role in ROLES:
         _, test = _observe(engine, render, role, ops, expected=traces[role],
                              replacement=traces[role].tokens)
-        if test[1] != originals[role][1] or not np.array_equal(test[0], originals[role][0]):
+        if test[1] != originals[role][1] or memoryview(test[0]).tobytes() != memoryview(originals[role][0]).tobytes():
             raise ValueError("Native uncrossed replay did not preserve exact PCM")
     cells = {}
     noise_seed = (0x291938 + render_seed) % (2**32)

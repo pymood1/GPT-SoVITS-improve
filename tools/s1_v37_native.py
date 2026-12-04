@@ -38,27 +38,33 @@ def panel_from_lock(observed, plan):
     return out
 
 
+def native_pcm(engine, case, reference, path):
+    """Single unmodified native request. Return raw PCM for the fidelity guard."""
+    request = dict(text=case["target"]["text"], text_lang="all_ko", prompt_lang="all_ko",
+                   seed=case["render_seed"], batch_size=1, split_bucket=False, parallel_infer=False,
+                   use_cuda_graph=False, use_flash_attention=False, text_split_method="cut0",
+                   sample_steps=32, cfg_rate=1.30, streaming_mode=False, return_fragment=False,
+                   ref_audio_path=str(path), prompt_text=reference["text"])
+    renders = list(engine.run(request))
+    if len(renders) != 1:
+        raise ValueError("Native inference returned an unexpected number of chunks")
+    sr, wave = renders[0]
+    x = np.asarray(wave)
+    if (int(sr) != 48000 or x.dtype != np.int16 or x.ndim != 1
+            or not 4800 <= x.size <= 30*48000 or not np.any(x)):
+        raise ValueError("Native inference did not return one valid 48kHz waveform")
+    return int(sr), x
+
+
 def native_pair(engine, case, paths):
     """Use built-in S1/S2 inference; the reference audio and transcript alone vary."""
     refs = [case["baseline"], case["higher_overlap"]]
     if Path(paths[refs[0]["id"]]).resolve() == Path(paths[refs[1]["id"]]).resolve():
         raise ValueError("Duplicate native reference path")
-    common = dict(text=case["target"]["text"], text_lang="all_ko", prompt_lang="all_ko",
-                  seed=case["render_seed"], batch_size=1, split_bucket=False, parallel_infer=False,
-                  use_cuda_graph=False, use_flash_attention=False, text_split_method="cut0",
-                  sample_steps=32, cfg_rate=1.30, streaming_mode=False, return_fragment=False)
     result = {}
     for arm, ref in zip(ARMS[1:], refs):
-        renders = list(engine.run(dict(common, ref_audio_path=str(paths[ref["id"]]),
-                                       prompt_text=ref["text"])))
-        if len(renders) != 1:
-            raise ValueError("Native inference returned an unexpected number of chunks")
-        sr, wave = renders[0]
-        x = np.asarray(wave)
-        if (int(sr) != 48000 or x.dtype != np.int16 or x.ndim != 1
-                or not 4800 <= x.size <= 30*48000 or not np.any(x)):
-            raise ValueError("Native inference did not return one valid 48kHz waveform")
-        result[arm] = (x.astype(np.float32) / 32768.0, int(sr))
+        sr, x = native_pcm(engine, case, ref, paths[ref["id"]])
+        result[arm] = (x.astype(np.float32) / 32768.0, sr)
     return result
 
 

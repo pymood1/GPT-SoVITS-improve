@@ -1,29 +1,30 @@
 from contextlib import contextmanager
 import unittest
 
-import numpy as np
+from array import array
+from random import Random
 
 from tools.s1_v38_boundary import run_factorial
 
 
 class Ops:
     def __init__(self):
-        self.rng = np.random.default_rng(123)
+        self.rng = Random(123)
     def clone(self, x):
-        return x.copy()
+        return tuple(x)
     def check(self, tokens, phones):
-        if tokens.ndim != 3 or phones.ndim != 2:
+        if not tokens or not phones:
             raise ValueError("bad arrays")
     def equal(self, x, y):
-        return np.array_equal(x, y)
+        return x == y
     def like(self, source, current):
-        return source.astype(current.dtype)
+        return tuple(source)
     def frames(self, x):
-        return x.shape[-1]
+        return len(x)
     @contextmanager
     def noise(self, seed, tokens):
         state = self.rng
-        self.rng = np.random.default_rng(seed)
+        self.rng = Random(seed)
         try:
             yield
         finally:
@@ -38,19 +39,19 @@ class Engine:
         self.bypass = False
 
     def using_vocoder_synthesis(self, tokens, phones, *, sample_steps):
-        n = int(self.ops.rng.integers(1000))
-        self.calls.append((self.ref, tokens.flatten().tolist(), phones.flatten().tolist(), n, sample_steps))
-        return np.array([self.ref, tokens.sum(), n, sample_steps], dtype=np.int16)
+        n = self.ops.rng.randrange(1000)
+        self.calls.append((self.ref, list(tokens), list(phones), n, sample_steps))
+        return array("h", [self.ref, sum(tokens), n, sample_steps])
 
     def render(self, ref):
         self.ref = {"base": 0, "high": 1}[ref]
-        self.ops.rng = np.random.default_rng(55+self.ref)
+        self.ops.rng = Random(55+self.ref)
         if self.bypass:
-            return 48000, np.ones(4, dtype=np.int16)
-        tokens = np.array([[[1,2] if self.ref == 0 else [3,4,5]]])
+            return 48000, array("h", [1]*4)
+        tokens = (1,2) if self.ref == 0 else (3,4,5)
         if self.drift and len(self.calls) >= 2:
-            tokens = tokens + 1
-        return 48000, self.using_vocoder_synthesis(tokens, np.array([[9, 10]]), sample_steps=32)
+            tokens = tuple(t+1 for t in tokens)
+        return 48000, self.using_vocoder_synthesis(tokens, (9, 10), sample_steps=32)
 
 
 class Boundary(unittest.TestCase):
