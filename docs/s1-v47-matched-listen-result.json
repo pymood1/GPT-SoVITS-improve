@@ -1,0 +1,53 @@
+{
+  "actual_pairs": 8,
+  "duration_median_seconds": {
+    "round14": 6.1,
+    "teacher": 5.92
+  },
+  "file_size_only_not_identity": true,
+  "frames_are_not_pause_labels": true,
+  "independent_references": 2,
+  "listening_performed": false,
+  "matching_review_file_sizes": 4,
+  "persistent_line_presence": {
+    "504": {
+      "all": {
+        "both_or_neither": 4,
+        "only_round14": 2,
+        "only_teacher": 2,
+        "round14_present": 5,
+        "teacher_present": 5
+      },
+      "low_energy": {
+        "both_or_neither": 8,
+        "only_round14": 0,
+        "only_teacher": 0,
+        "round14_present": 0,
+        "teacher_present": 0
+      }
+    },
+    "616": {
+      "all": {
+        "both_or_neither": 5,
+        "only_round14": 1,
+        "only_teacher": 2,
+        "round14_present": 3,
+        "teacher_present": 4
+      },
+      "low_energy": {
+        "both_or_neither": 8,
+        "only_round14": 0,
+        "only_teacher": 0,
+        "round14_present": 0,
+        "teacher_present": 0
+      }
+    }
+  },
+  "quieter_window_hf_pairs": 2,
+  "quieter_window_hf_round14_minus_teacher_db": [
+    -1.9838604644311175,
+    -1.782646952476803,
+    -1.5814334405224884
+  ],
+  "status": "completed"
+}
