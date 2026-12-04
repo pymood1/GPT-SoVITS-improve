@@ -1,6 +1,5 @@
 {
-  "code_sha": "6b6063d20162285a7da5bea884e2751b0c0c5cc4",
-  "profile": "public-ko-v45-seoul-polarity-recover",
-  "source_kernel": "pymood1/gpt-sovits-s1-next-46639424243",
-  "expected_result_sha": "d77f2f4971c3e72f98707b14cb4aa35416c8382c"
+  "code_sha": "280f7000f585219ad4397c748c0f220c22cfe5e4",
+  "profile": "public-ko-seoul-reference-polarity-v46",
+  "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591"
 }
