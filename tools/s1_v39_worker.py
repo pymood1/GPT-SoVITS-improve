@@ -7,7 +7,7 @@ from pathlib import Path
 from tools.s1_v37_worker import DIAGNOSTIC, record_failure
 
 
-def execute(meta, output, revision, data, phase, *, stage_probe=False, tag_probe=False):
+def execute(meta, output, revision, data, phase, *, stage_probe=False, tag_probe=False, polarity_probe=False):
     import torch
     from scipy.io import wavfile
     from TTS_infer_pack.TTS import TTS,TTS_Config
@@ -36,7 +36,7 @@ def execute(meta, output, revision, data, phase, *, stage_probe=False, tag_probe
     raw={}
     originals={r["id"]:r for r in observed}
     active={item[role]["id"] for item in panel["cases"] for role in ("target","baseline","higher_overlap")}
-    if stage_probe or tag_probe:
+    if stage_probe or tag_probe or polarity_probe:
         from tools.s1_v41_observer import LIMIT
         active={item["baseline"]["id"] for item in panel["cases"][:LIMIT]}
     def clip(r,y,sr):
@@ -67,6 +67,19 @@ def execute(meta, output, revision, data, phase, *, stage_probe=False, tag_probe
         engine.text_preprocessor.multilingual_bert=None
         if engine.precision!=torch.float32:
             raise ValueError("Unexpected TTS precision")
+
+        if polarity_probe:
+            from tools.s1_v45_seoul_cpu import native_callback
+            from tools.s1_v46_output_probe import panel_summary, probe
+            phase["phase"]="native_render"
+            frontend=native_callback()
+            with torch.inference_mode():
+                reports=[probe(engine, lambda _: native_pcm(engine, case, case["baseline"],
+                    files[case["baseline"]["id"]]),render_seed=case["render_seed"],frontend=frontend)
+                    for case in panel["cases"][:LIMIT]]
+            phase["phase"]="seal"
+            (output/"v46-polarity-summary.json").write_text(json.dumps(panel_summary(reports),allow_nan=False))
+            return
 
         if tag_probe:
             from tools.s1_v43_native_tag import panel_summary, probe
@@ -115,10 +128,11 @@ if __name__=="__main__":
     mode=p.add_mutually_exclusive_group()
     mode.add_argument("--stage-probe",action="store_true")
     mode.add_argument("--tag-probe",action="store_true")
+    mode.add_argument("--polarity-probe",action="store_true")
     a=p.parse_args()
     phase={"phase":"imports"}
     try:
-        execute(a.repo_meta,a.output,a.revision,a.data,phase,stage_probe=a.stage_probe,tag_probe=a.tag_probe)
+        execute(a.repo_meta,a.output,a.revision,a.data,phase,stage_probe=a.stage_probe,tag_probe=a.tag_probe,polarity_probe=a.polarity_probe)
     except Exception as e:
         record_failure(a.output.parent/DIAGNOSTIC,phase["phase"],e)
         raise

@@ -21,6 +21,7 @@ NATIVE_BOUNDARY_PROFILE = "public-ko-native-boundary-factorial-v38"
 SEOUL_PROFILE = "public-ko-seoul-native-factorial-v39"
 STAGE_PROFILE = "public-ko-seoul-native-export-v41"
 TAG_PROFILE = "public-ko-seoul-reference-tag-v43"
+POLARITY_PROFILE = "public-ko-seoul-reference-polarity-v46"
 BENCH_PROFILE = "public-ko-seoul-release-v1-benchmark-v44"
 SOURCES = {
     "v30": (46582762591, "0bf6dce581ab6d688eecdfa22b3a837a779ac279", 1000),
@@ -59,7 +60,7 @@ def mount_meta():
 
 def study_switches(profile):
     modes = {PROFILE: [], GAIN_PROFILE: ["--gain-study"], PROMPT_PROFILE: ["--prompt-study"],
-             RECIPROCAL_PROFILE: [], NATIVE_REF_PROFILE: [], NATIVE_BOUNDARY_PROFILE: ["--factorial"], SEOUL_PROFILE: [], STAGE_PROFILE: [], TAG_PROFILE: [], BENCH_PROFILE: []}
+             RECIPROCAL_PROFILE: [], NATIVE_REF_PROFILE: [], NATIVE_BOUNDARY_PROFILE: ["--factorial"], SEOUL_PROFILE: [], STAGE_PROFILE: [], TAG_PROFILE: [], POLARITY_PROFILE: [], BENCH_PROFILE: []}
     if profile not in modes:
         raise ValueError("Wrong launch profile")
     return modes[profile]
@@ -70,9 +71,9 @@ def worker_command(profile, meta, export, code):
     if profile == BENCH_PROFILE:
         return [sys.executable,"-u","-m","tools.s1_v44_release_worker",str(ROOT),str(meta),
                 str(export),str(PRIVATE/"seoul")]
-    if profile in (SEOUL_PROFILE, STAGE_PROFILE, TAG_PROFILE):
+    if profile in (SEOUL_PROFILE, STAGE_PROFILE, TAG_PROFILE, POLARITY_PROFILE):
         command=[sys.executable,"-u","-m","tools.s1_v39_worker",str(meta),str(export),code,str(PRIVATE/"seoul")]
-        return command + {STAGE_PROFILE:["--stage-probe"],TAG_PROFILE:["--tag-probe"]}.get(profile,[])
+        return command + {STAGE_PROFILE:["--stage-probe"],TAG_PROFILE:["--tag-probe"],POLARITY_PROFILE:["--polarity-probe"]}.get(profile,[])
 
     name = {RECIPROCAL_PROFILE: "tools.s1_v36_worker", NATIVE_REF_PROFILE: "tools.s1_v37_worker",
             NATIVE_BOUNDARY_PROFILE: "tools.s1_v37_worker"}.get(
@@ -171,8 +172,9 @@ def run(request, report):
         quiet("ffmpeg", [sys.executable,"-m","pip","install","--disable-pip-version-check","imageio-ffmpeg"], 180)
     staged = request["profile"] == STAGE_PROFILE
     tagged = request["profile"] == TAG_PROFILE
+    polarity = request["profile"] == POLARITY_PROFILE
     bench = request["profile"] == BENCH_PROFILE
-    seoul = request["profile"] in (SEOUL_PROFILE, STAGE_PROFILE, TAG_PROFILE, BENCH_PROFILE)
+    seoul = request["profile"] in (SEOUL_PROFILE, STAGE_PROFILE, TAG_PROFILE, POLARITY_PROFILE, BENCH_PROFILE)
     if seoul:
         report["stage"] = "seoul_source"
         quiet("seoul-deps", [sys.executable,"-m","pip","install","--disable-pip-version-check","soundfile"],180)
@@ -207,12 +209,16 @@ def run(request, report):
                       source=dict(label_sha256=LABEL_SHA,sound_sha256=SOUND_SHA,panel_lock_sha256=LOCK_SHA),
                       paired_release_benchmark=result)
         return
-    if staged or tagged:
+    if staged or tagged or polarity:
         from tools.s1_v39_panel import LABEL_SHA, SOUND_SHA, LOCK_SHA
         from tools.s1_v41_observer import LIMIT
-        result_name, report_key = (("v43-tag-summary.json", "tag_localization") if tagged
+        result_name, report_key = (("v46-polarity-summary.json", "polarity_localization") if polarity
+                                   else ("v43-tag-summary.json", "tag_localization") if tagged
                                    else ("v41-stage-summary.json", "stage_localization"))
         result = json.loads((export / result_name).read_text())
+        if polarity and (result["exact_sham_cases"]!=4 or result["input_control_passed"]!=4
+                or result["total_native_renders"]!=24 or result["selected_db"]!=-18.):
+            raise ValueError("Unexpected bounded polarity controls")
         if result["actual_cases"] != LIMIT or result["production_approved"] is not False:
             raise ValueError("Unexpected bounded stage result")
         report.update(status="completed",stage="finished",actual_cases=LIMIT,

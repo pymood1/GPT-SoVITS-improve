@@ -5,7 +5,7 @@ from tools.s1_v38_boundary import TorchOps, _observe, _swap_method
 from tools.s1_v43_reference_tag import TAGS, diagonal_control, tagged_reference
 
 
-def _swap_raw(engine, mode, prefixes):
+def _swap_raw(engine, mode, prefixes, *, apply_tag=None):
     def replace(original):
         def synth(*args, **kwargs):
             cache = engine.prompt_cache
@@ -15,9 +15,10 @@ def _swap_raw(engine, mode, prefixes):
                 raise ValueError("Expected the mono v5dev reference-mel path")
             changed = raw.detach().clone()
             base = raw[0].detach().float().cpu().numpy().copy()
-            if mode in TAGS:
+            if mode in TAGS or apply_tag is not None:
                 payload = changed[0].float().cpu().numpy()
-                tagged = tagged_reference(payload, int(sr), mode)
+                tagged = (tagged_reference(payload, int(sr), mode) if apply_tag is None
+                          else apply_tag(payload, int(sr), mode))
                 changed[0].copy_(changed.new_tensor(tagged))
             if mode in prefixes:
                 raise ValueError("Duplicate raw conditioning tag call")
