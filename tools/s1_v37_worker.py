@@ -6,7 +6,9 @@ from pathlib import Path
 
 
 DIAGNOSTIC = "v37-worker-diagnostic.json"
-PHASES = frozenset(("imports", "preflight", "panel_lock", "decode", "model_load", "native_render", "seal"))
+PHASES = frozenset(("imports", "preflight", "panel_lock", "decode", "model_load", "native_render", "seal",
+                    "native_reference", "native_chunk_count", "native_pcm_format",
+                    "native_duration", "native_padding", "native_silence", "native_measure"))
 KINDS = frozenset(("ImportError", "ModuleNotFoundError", "ValueError", "RuntimeError",
                    "OSError", "TimeoutError", "TimeoutExpired", "AssertionError",
                    "TypeError", "KeyError", "IndexError", "other"))

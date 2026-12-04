@@ -17,7 +17,7 @@ from tools.s1_v33_waveforms import materialize
 from tools.s1_v37_worker import DIAGNOSTIC, record_failure
 from tools.s1_v39_panel import SOUND_SHA, materialize_panel
 from tools.s1_v44_release_bench import (ARMS, CASE_COUNT, RELEASE, SEEDS,
-                                        extract_release_s2, sha)
+                                        extract_release_s2, sha, FRAGMENT_SECONDS, unpack_native)
 
 
 def prepare_runtime(root, runtime):
@@ -119,29 +119,21 @@ def execute(root,meta,output,data,phase):
         ref=c["baseline"]
         path=str(files[ref["id"]])
         with torch.inference_mode():
+            phase["phase"]="native_reference"
             e.set_ref_audio(path)
             request=dict(text=c["target"]["text"],text_lang="all_ko",prompt_text=ref["text"],
                 prompt_lang="all_ko",ref_audio_path=path, sample_steps=32,cfg_rate=1.30,seed=seed,
                 batch_size=1,parallel_infer=False,use_cuda_graph=False,use_flash_attention=False,
                 text_split_method="cut0",split_bucket=False,return_fragment=False,streaming_mode=False,
-                cache_dit_mode="off",soft_semantic_mix=0.)
+                cache_dit_mode="off",soft_semantic_mix=0.,fragment_interval=FRAGMENT_SECONDS)
+            phase["phase"]="native_render"
             chunks=list(e.run(request))
-        if len(chunks)!=1:
-            raise ValueError("Expected one native waveform")
-        sr,pcm=chunks[0]
-        x=np.asarray(pcm)
-        if (sr!=48000 or x.dtype!=np.int16 or x.ndim!=1 or not sr+14400<=x.size<=30*sr
-                or np.any(x[-14400:]!=0)):
-            raise ValueError("Native response invalid or padding contract changed")
-        y=x[:-14400].astype(np.float64)/32768.
-        if np.sqrt(np.mean(y*y))<1e-4:
-            raise ValueError("Silent output")
-        return y,sr
+        return unpack_native(chunks,phase)
 
     def sweep(model,indices):
+        phase["phase"]="model_load"
         e=load(model)
         call(e,panel["cases"][indices[0]],9811)
-        phase["phase"]="native_render"
         for i in indices:
             case=panel["cases"][i]
             for seed in SEEDS:
@@ -150,6 +142,7 @@ def execute(root,meta,output,data,phase):
                 x,sr=call(e,case,seed)
                 torch.cuda.synchronize()
                 dt=time.perf_counter()-start
+                phase["phase"]="native_measure"
                 rendered[case["case_id"]][f"{model}_{seed}"]=(x,sr)
                 rows.append(dict(model=model,case=i,seed=seed,seconds_render=dt,
                     real_time_factor=dt/(x.size/sr),clipped_fraction=float(np.mean(np.abs(x)>=.999)),

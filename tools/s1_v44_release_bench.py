@@ -48,6 +48,34 @@ def extract_release_s2(root, dest, stock_s1_sha, *, exact_size=BUNDLE_BYTES):
     return {"v1_s2_sha256":w,"v1_zip_sha256":sha(mounts[0]),"release_revision":RELEASE}
 
 
+NATIVE_SR = 48000
+FRAGMENT_SECONDS = .3
+
+
+def unpack_native(chunks, phase):
+    phase["phase"] = "native_chunk_count"
+    if len(chunks) != 1:
+        raise ValueError("Expected one native waveform")
+    sr, pcm = chunks[0]
+    phase["phase"] = "native_pcm_format"
+    x = np.asarray(pcm)
+    if sr != NATIVE_SR or x.dtype != np.int16 or x.ndim != 1:
+        raise ValueError("Expected native mono PCM16 v5dev")
+    pad = int(sr * FRAGMENT_SECONDS)
+    phase["phase"] = "native_duration"
+    # Match scorer eligibility on the unpadded output, including short generations.
+    if not sr // 10 <= x.size - pad <= 30 * sr:
+        raise ValueError("Waveform duration outside scorer bounds")
+    phase["phase"] = "native_padding"
+    if np.any(x[-pad:] != 0):
+        raise ValueError("Expected the exact native appended zeros")
+    y = x[:-pad].astype(np.float64) / 32768.
+    phase["phase"] = "native_silence"
+    if np.sqrt(np.mean(y*y)) < 1.e-4:
+        raise ValueError("Silent output")
+    return y, sr
+
+
 def compare_recognizer(s):
     arms=s["arms"]
     if set(arms)!=set(ARMS) or any(n!=CASE_COUNT for n in s["coverage"].values()):
