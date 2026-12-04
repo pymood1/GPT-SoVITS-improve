@@ -101,7 +101,7 @@ def public_report(plan, *, measured_rows, old_v36_speakers):
                 synthesis_performed=False, training_performed=False)
 
 
-def run(meta):
+def prepare(meta):
     import torch
     from text.symbols2 import pu_symbols, symbols
     from tools.s1_cv22_audio_preflight import download
@@ -145,7 +145,12 @@ def run(meta):
     plan = choose(observed, blocked_speakers=old_speakers | {r["speaker_id"] for r in earlier},
                   blocked_texts=set(private) | {r["text"] for r in old + list(earlier)},
                   blocked_pcm={r["pcm_sha256"] for r in old})
-    return public_report(plan, measured_rows=len(observed), old_v36_speakers=len(old_speakers))
+    return observed, audio, plan, len(old_speakers)
+
+
+def run(meta):
+    observed, _, plan, old_count = prepare(meta)
+    return public_report(plan, measured_rows=len(observed), old_v36_speakers=old_count)
 
 
 if __name__ == "__main__":

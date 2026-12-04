@@ -1,0 +1,56 @@
+"""Render and score-generate an independently preflighted V37 native panel."""
+import argparse
+import json
+import tempfile
+from pathlib import Path
+
+
+def main(meta, output, revision):
+    import torch
+    from TTS_infer_pack.TTS import TTS, TTS_Config
+    from tools.s1_synthetic_mixed_v30 import assets_for
+    from tools.s1_v33_waveforms import materialize
+    from tools.s1_v33_worker import decode_source
+    from tools.s1_v37_feasibility import prepare
+    from tools.s1_v37_native import ARMS, native_pair, panel_from_lock
+
+    observed, blobs, lock, _ = prepare(meta)
+    panel = panel_from_lock(observed, lock)  # Fail before loading models or synthesizing.
+    by_id = {r["id"]: r for r in observed}
+    output.mkdir(mode=0o700, parents=True, exist_ok=False)
+    paths, raw = {}, {}
+    for case in panel["cases"]:
+        for role in ("target", "baseline", "higher_overlap"):
+            i = case[role]["id"]
+            path = output / f"input-{len(paths):02d}.wav"
+            waveform = decode_source(blobs[by_id[i]["clip"]], path)
+            if role == "target":
+                raw[i] = waveform
+            paths[i] = path
+
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.backends.cudnn.allow_tf32 = False
+    torch.set_float32_matmul_precision("highest")
+    with tempfile.TemporaryDirectory() as tmp:
+        cfg = TTS_Config({"custom": dict(TTS_Config.default_configs["v5dev"],
+                                         device="cuda:0", is_half=False)})
+        cfg.configs_path = str(Path(tmp) / "tts.yaml")
+        engine = TTS(cfg)
+        assets_for(engine, revision)
+        engine.text_preprocessor.multilingual_bert = None
+        if engine.precision != torch.float32:
+            raise ValueError("Unexpected TTS precision")
+        with torch.inference_mode():
+            request, stats = materialize(panel, lambda r: raw[r["id"]],
+                                         lambda c: native_pair(engine,c,paths), output / "wav", arms=ARMS)
+    (output / "private-result.json").write_text(json.dumps(
+        dict(panel=panel, request=request, waveforms=stats), ensure_ascii=False, allow_nan=False))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("meta", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("revision")
+    args = parser.parse_args()
+    main(args.meta, args.output, args.revision)

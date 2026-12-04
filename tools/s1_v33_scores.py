@@ -43,13 +43,13 @@ def combine(panel, whisper, xlsr, speaker, *, arms=ARMS):
         scores[key] = score
     if set(scores) != expected:
         raise ValueError("Incomplete speaker coverage")
-    variant = arms[-1]
+    base, variant = arms[1], arms[-1]
     speaker_summary = dict(reference="actual held-out target waveform, not conditioning prompt",
-        oracle_to_target_mean=mean(scores[i, "oracle"] for i in range(1, len(cases) + 1)))
+        **{f"{base}_to_target_mean": mean(scores[i, base] for i in range(1, len(cases) + 1))})
     speaker_summary[f"{variant}_to_target_mean"] = mean(
         scores[i, variant] for i in range(1, len(cases) + 1))
-    speaker_summary[f"paired_{variant}_minus_oracle_mean"] = mean(
-        scores[i, variant] - scores[i, "oracle"] for i in range(1, len(cases) + 1))
+    speaker_summary[f"paired_{variant}_minus_{base}_mean"] = mean(
+        scores[i, variant] - scores[i, base] for i in range(1, len(cases) + 1))
     return dict(recognizers=recognizers, cross_asr_denominator_mismatches=mismatches,
                 speaker=speaker_summary)
 

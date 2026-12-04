@@ -16,6 +16,7 @@ PROFILE = "public-ko-paired-v33"
 GAIN_PROFILE = "public-ko-oracle-gain-v34"
 PROMPT_PROFILE = "public-ko-reference-speaker-v35"
 RECIPROCAL_PROFILE = "public-ko-reference-reciprocal-v36"
+NATIVE_REF_PROFILE = "public-ko-native-reference-overlap-v37"
 SOURCES = {
     "v30": (46582762591, "0bf6dce581ab6d688eecdfa22b3a837a779ac279", 1000),
     "v31": (46639424243, "d77f2f4971c3e72f98707b14cb4aa35416c8382c", 3000),
@@ -53,7 +54,7 @@ def mount_meta():
 
 def study_switches(profile):
     modes = {PROFILE: [], GAIN_PROFILE: ["--gain-study"], PROMPT_PROFILE: ["--prompt-study"],
-             RECIPROCAL_PROFILE: []}
+             RECIPROCAL_PROFILE: [], NATIVE_REF_PROFILE: []}
     if profile not in modes:
         raise ValueError("Wrong launch profile")
     return modes[profile]
@@ -61,7 +62,8 @@ def study_switches(profile):
 
 def worker_command(profile, meta, export, code):
     opts = study_switches(profile)
-    name = "tools.s1_v36_worker" if profile == RECIPROCAL_PROFILE else "tools.s1_v33_worker"
+    name = {RECIPROCAL_PROFILE: "tools.s1_v36_worker", NATIVE_REF_PROFILE: "tools.s1_v37_worker"}.get(
+        profile, "tools.s1_v33_worker")
     return [sys.executable, "-u", "-m", name, str(meta), str(export), code] + opts
 
 
@@ -144,6 +146,7 @@ def run(request, report):
     gain_study = switches == ["--gain-study"]
     prompt_study = switches == ["--prompt-study"]
     reciprocal = request["profile"] == RECIPROCAL_PROFILE
+    native_ref = request["profile"] == NATIVE_REF_PROFILE
     quiet("render", worker_command(request["profile"], meta, export, sha), 3600)
     sealed = json.loads((export / "private-result.json").read_text())
     panel = sealed["panel"]
@@ -173,6 +176,13 @@ def run(request, report):
             raise ValueError("Unexpected V36 lock")
         report["reciprocal_units"] = unit_map(panel)
         report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env, arms=ARMS)
+    elif native_ref:
+        from tools.s1_v37_native import ARMS, LOCK_SHA, decision
+        if panel["selection_manifest_sha256"] != LOCK_SHA or len(panel["cases"]) != 8:
+            raise ValueError("Unexpected V37 lock")
+        report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env, arms=ARMS)
+        report["screening"] = decision(report["scoring"])
+        report["native_s1_inference_performed"] = True
     else:
         report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env)
     report["panel"] = {k: panel[k] for k in ("manifest_sha256", "seed", "phone_bands", "exclusions")}
@@ -181,6 +191,8 @@ def run(request, report):
             report["panel"][k] = panel[k]
     if reciprocal:
         report["panel"]["pair_manifest_sha256"] = panel["pair_manifest_sha256"]
+    if native_ref:
+        report["panel"]["selection_manifest_sha256"] = panel["selection_manifest_sha256"]
     report["waveform_metrics"] = sealed["waveforms"]
     report["actual_cases"] = len(panel["cases"])
     report["stage"] = "finished"

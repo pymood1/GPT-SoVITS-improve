@@ -13,7 +13,7 @@ from tools.s1_v33_panel import ARMS, _encode
 EVAL_SR = 16000
 TARGET_RMS = 10 ** (-23 / 20)
 MAX_GAIN = 32.0
-CASE_ID = re.compile(r"(?:v33|v36)-(?:0[1-9]|1[0-6])")
+CASE_ID = re.compile(r"(?:v33|v36|v37)-(?:0[1-9]|1[0-6])")
 
 
 def _locked_cases(panel):
