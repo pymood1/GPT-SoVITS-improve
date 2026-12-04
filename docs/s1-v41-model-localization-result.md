@@ -1,0 +1,11 @@
+# V41: WAV export is not the measured edge-energy source on the native panel
+
+[Actions 47290059471](https://github.com/pymood1/GPT-SoVITS-improve/actions/runs/47290059471), job 144896088480, numeric artifact 15824770111, executable a41d5448f1273c0324c32d1f4827d0295043fd74. Four locked adult cases from the previous Seoul panel (retrospective localization, not independent quality validation); stock v5dev, baseline reference, no waveform upsampling, one native synthesis per case. Requested checkpoints and Seoul sound/label/selection pins matched.
+
+- Same generated prefix with and without appended padding: **4/4 byte-identical**. Peak scaling occurred in 0/4. Largest quantization error 0.50023 PCM least-significant bits.
+- Generated last 200 ms, relative to the fixed active anchor: pre-PCM broadband p90 −11.976 to −0.119 dB, 8–16 kHz −52.002 to −41.980 dB. Post-minus-pre broadband p90 −0.0000042 to +0.0000493 dB, high-band −0.00710 to +0.10030 dB. The two values are from the same samples, not a before/after training comparison.
+- Known appended tail was exact zeros. Scored 9,600-sample padding window per clip was all zero and the floor hit the −180 dB sentinel. This is not a measurement of the naturally generated edge.
+
+Conclusion: neither native PCM encoding nor appended silence explains measured tail energy on these four stock renders. **No finding yet that the audible complaint is stationary hiss, or which synthesis component caused it.** The generated window included energy as high as 0.12 dB below the active anchor: treating the last 200 ms as silence would turn active speech into a putative noise score. The older exported samples are not provenance-matched to this stock panel. No changes to weights, output settings or working releases.
+
+Next: lock interior pauses or natural decays separately from breath, fricatives and voiced speech on unchanged stock outputs, with both acoustic checks and independent listening; mark short/ambiguous clips unsupported. If confirmed in genuine pauses, test localized pre-export hypotheses against frozen matches and paired no-op. Don't denoise or change output format based on this result. Any intervention modifying PCM still needs two ASRs, voice/tail checks and fresh validation.
