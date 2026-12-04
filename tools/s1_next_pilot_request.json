@@ -1,5 +1,6 @@
 {
-  "code_sha": "8f23518dcbc4fc1ec154d62baffa4cb9619862e5",
-  "profile": "public-ko-native-boundary-factorial-v38",
-  "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591"
+  "code_sha": "9a646ceaddeacaf80e94195395ad73a802037482",
+  "profile": "public-ko-v39-seoul-feasibility-recover",
+  "source_kernel": "pymood1/gpt-sovits-s1-next-46639424243",
+  "expected_result_sha": "d77f2f4971c3e72f98707b14cb4aa35416c8382c"
 }
