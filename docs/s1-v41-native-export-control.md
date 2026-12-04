@@ -1,0 +1,13 @@
+# V41: native export stage control
+
+Run the native no-super-sampling postprocess twice on the same already-rendered 48 kHz fragment, in isolation, with 0 and 0.3 s padding. Keep the inner samples fixed. Fail if padding changes the native PCM prefix, the known appended region contains any nonzero sample, the generated float-to-PCM error exceeds the float32-rounding tolerance, or duration/rate/shape differs. Gate sub-unity finite fragments so native peak scaling does not confound the comparison. The last 200 ms before the padding boundary is a generated-edge window, not automatically a genuine silence interval. Never export audio or per-sample traces.
+
+## Verified CPU controls
+
+Three numerical guard tests passed. Additionally, executed the checked-out native `TTS.audio_postprocess` method with PyTorch CPU 2.6.0 on the verified 48 kHz recorded VCTK control p227_271_mic1 ([CC BY 4.0 source and digest](s1-v40-recording-replay.md)), in float32 and float16. No synthesis model or super-sampling was run. Both types preserved all 209,152 original PCM samples whether or not 14,400 exact zeros were appended; max float-to-PCM discrepancy at most 0.501 LSB. Using separately measured final 200 ms windows, the same recorded tail measured about −62.60 dB in the 8–16 kHz band before and after conversion (delta under 0.001 dB), versus numerical floor (−180 dB sentinel, exact zeros) in appended padding. This is evidence that a mislabeled padding window can make a tail look artificially quiet and that this example's PCM conversion did not add appreciable measured tail noise. It does not establish where the user's generated noise comes from, nor how quiet the recorded clip sounds.
+
+Reproduce via `OMP_NUM_THREADS=2 python -m tools.s1_v41_native_cpu_smoke <verified-48k-control.wav>` with CPU PyTorch; CPU unit checks do not require PyTorch.
+
+## Next matched native-model diagnostic
+
+Take a predeclared subset from the locked adult V39 panel (baseline reference / stock S1 and S2 only; preserve seed, renderer and sample rate). Observe exactly one v5dev native no-SR export per input. On its single pre-export fragment, run the stage probe (no model rerun) and ensure the resulting padded PCM matches the ordinary native output. Seal only the counts and aggregate ranges for pre-export edge, same edge after PCM, and known exact padding. Reject failures instead of expanding the panel after inspection. Mark the retrospective V39 panel as a localization set, not fresh validation material. If loaded data or timing does not meet the prerequisites, stop rather than mixing unmatched phrases or calling low-energy speech noise. Keep future intervention decisions subject to the separate held-out ASR/voice/listening requirements.
