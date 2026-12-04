@@ -65,7 +65,7 @@ def to_slice(begin,end,sample_rate,total_frames):
     return lo,hi
 
 
-def measure_windows(z, adult_catalog, candidates):
+def measure_windows(z, adult_catalog, candidates, *, on_clip=None):
     """Only decode bounded adult segments in memory; output private observations."""
     import numpy as np
     import soundfile as sf
@@ -108,8 +108,11 @@ def measure_windows(z, adult_catalog, candidates):
                     rejected["annotated_duration"]+=1
                     continue
                 pcm16k=resample_poly(y,16000//g,original_sr//g).astype("<f4",copy=False)
-                observed.append(dict(r,speaker_id=r["speaker"],decoded_seconds=measured,
-                                     pcm_sha256=sha256(pcm16k.tobytes()).hexdigest()))
+                observation=dict(r,speaker_id=r["speaker"],decoded_seconds=measured,
+                                 pcm_sha256=sha256(pcm16k.tobytes()).hexdigest())
+                if on_clip is not None:
+                    on_clip(observation,y,original_sr)
+                observed.append(observation)
     return observed,dict(rejected)
 
 

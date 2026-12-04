@@ -43,7 +43,7 @@ def public_report(meta, observed, candidates, rejected, lock, counts, digest, gu
     return out
 
 
-def run(repo_meta, labels, sound, expected_sound):
+def prepare(repo_meta, labels, sound, expected_sound, *, loaded_frontend=None):
     import torch
     from text.symbols2 import pu_symbols,symbols
     from tools.s1_v37_feasibility import prepare as v37_prepare
@@ -55,7 +55,7 @@ def run(repo_meta, labels, sound, expected_sound):
     digest=pinned_download(sound)
     if digest!=expected_sound:
         raise ValueError("Wrong pinned audio archive digest")
-    cv22,_,v37,_=v37_prepare(repo_meta)  # internally verifies V36 exact manifest
+    cv22,_,v37,_=v37_prepare(repo_meta,loaded_frontend=loaded_frontend)  # internally verifies V36 exact manifest
     if not v37["eligible"] or v37["manifest_sha256"]!="5bfd037b973755654da540192ebcf0f52ae6cec0b1f06ab20e7763bd27fbb481":
         raise ValueError("V37 comparison manifest did not reproduce")
     cal,older=inventory(repo_meta)
@@ -92,7 +92,13 @@ def run(repo_meta, labels, sound, expected_sound):
     guard_matches=sum(r["pcm_sha256"] in hashes for r in observed)
     rejected["known_cv22_duplicate_pcm"]=guard_matches
     lock=choose_pairs(observed,forbidden_pcm=hashes,forbidden_norm=forbidden)
-    return public_report(summary(rows,metadata),observed,candidates,rejected,lock,len(blocks),digest,hashes)
+    report=public_report(summary(rows,metadata),observed,candidates,rejected,lock,len(blocks),digest,hashes)
+    return observed,lock,report
+
+
+def run(repo_meta, labels, sound, expected_sound):
+    _,_,report=prepare(repo_meta,labels,sound,expected_sound)
+    return report
 
 
 if __name__=="__main__":

@@ -18,6 +18,7 @@ PROMPT_PROFILE = "public-ko-reference-speaker-v35"
 RECIPROCAL_PROFILE = "public-ko-reference-reciprocal-v36"
 NATIVE_REF_PROFILE = "public-ko-native-reference-overlap-v37"
 NATIVE_BOUNDARY_PROFILE = "public-ko-native-boundary-factorial-v38"
+SEOUL_PROFILE = "public-ko-seoul-native-factorial-v39"
 SOURCES = {
     "v30": (46582762591, "0bf6dce581ab6d688eecdfa22b3a837a779ac279", 1000),
     "v31": (46639424243, "d77f2f4971c3e72f98707b14cb4aa35416c8382c", 3000),
@@ -55,7 +56,7 @@ def mount_meta():
 
 def study_switches(profile):
     modes = {PROFILE: [], GAIN_PROFILE: ["--gain-study"], PROMPT_PROFILE: ["--prompt-study"],
-             RECIPROCAL_PROFILE: [], NATIVE_REF_PROFILE: [], NATIVE_BOUNDARY_PROFILE: ["--factorial"]}
+             RECIPROCAL_PROFILE: [], NATIVE_REF_PROFILE: [], NATIVE_BOUNDARY_PROFILE: ["--factorial"], SEOUL_PROFILE: []}
     if profile not in modes:
         raise ValueError("Wrong launch profile")
     return modes[profile]
@@ -63,6 +64,9 @@ def study_switches(profile):
 
 def worker_command(profile, meta, export, code):
     opts = study_switches(profile)
+    if profile==SEOUL_PROFILE:
+        return [sys.executable,"-u","-m","tools.s1_v39_worker",str(meta),str(export),code,str(PRIVATE/"seoul")]
+
     name = {RECIPROCAL_PROFILE: "tools.s1_v36_worker", NATIVE_REF_PROFILE: "tools.s1_v37_worker",
             NATIVE_BOUNDARY_PROFILE: "tools.s1_v37_worker"}.get(
         profile, "tools.s1_v33_worker")
@@ -158,6 +162,11 @@ def run(request, report):
 
     if not shutil.which("ffmpeg"):
         quiet("ffmpeg", [sys.executable,"-m","pip","install","--disable-pip-version-check","imageio-ffmpeg"], 180)
+    seoul = request["profile"] == SEOUL_PROFILE
+    if seoul:
+        report["stage"] = "seoul_source"
+        quiet("seoul-deps", [sys.executable,"-m","pip","install","--disable-pip-version-check","soundfile"],180)
+        quiet("seoul-source", [sys.executable,"-u","-m","tools.s1_v39_source",str(PRIVATE/"seoul")],1440)
     report["stage"] = "render"
     export = PRIVATE / "render"
     gain_study = switches == ["--gain-study"]
@@ -168,7 +177,7 @@ def run(request, report):
     try:
         quiet("render", worker_command(request["profile"], meta, export, sha), 3600)
     except Exception:
-        if native_ref or native_boundary:
+        if native_ref or native_boundary or seoul:
             from tools.s1_v37_worker import DIAGNOSTIC
             safe = safe_v37_diagnostic(PRIVATE / DIAGNOSTIC)
             if safe is not None:
@@ -209,13 +218,19 @@ def run(request, report):
         report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env, arms=ARMS)
         report["screening"] = decision(report["scoring"])
         report["native_s1_inference_performed"] = True
-    elif native_boundary:
+    elif native_boundary or seoul:
         from tools.s1_v37_native import LOCK_SHA
         from tools.s1_v38_scores import ARMS, CASE_IDS, V37_PANEL_SHA, analyze
-        if (panel["selection_manifest_sha256"] != LOCK_SHA
-                or panel["manifest_sha256"] != V37_PANEL_SHA
-                or tuple(c["case_id"] for c in panel["cases"]) != CASE_IDS):
+        if seoul:
+            from tools.s1_v39_panel import CASE_IDS,LOCK_SHA,SOUND_SHA,LABEL_SHA
+            if panel["selection_manifest_sha256"]!=LOCK_SHA or panel["sound_archive_sha256"]!=SOUND_SHA:
+                raise ValueError("V39 requires the exact fresh Seoul CPU lock")
+            report["source"] = dict(name="OpenSLR 113 Seoul Corpus",license="CC-BY-NC-2.0",
+                sound_sha256=SOUND_SHA,label_sha256=LABEL_SHA,research_only=True)
+        elif panel["selection_manifest_sha256"]!=LOCK_SHA or panel["manifest_sha256"]!=V37_PANEL_SHA:
             raise ValueError("V38 requires the exact previously scored V37 panel")
+        if tuple(c["case_id"] for c in panel["cases"])!=CASE_IDS:
+            raise ValueError("Unexpected fixed factorial case identities")
         audit = sealed["boundary_audit"]
         if (tuple(r["case_id"] for r in audit) != CASE_IDS or any(
                 set(r) != {"case_id","uncrossed_pcm_exact","cfm_seed","token_frames"}
@@ -225,7 +240,7 @@ def run(request, report):
                 for r in audit)):
             raise ValueError("Missing exact V38 uncrossed replay controls")
         report["scoring"] = score(panel, sealed["request"], ROOT, PRIVATE / "score", env, arms=ARMS)
-        report["factorial"] = analyze(report["scoring"])
+        report["factorial"] = analyze(report["scoring"],case_ids=CASE_IDS)
         report["boundary_audit"] = audit
         report["native_s1_inference_performed"] = True
     else:
@@ -236,7 +251,7 @@ def run(request, report):
             report["panel"][k] = panel[k]
     if reciprocal:
         report["panel"]["pair_manifest_sha256"] = panel["pair_manifest_sha256"]
-    if native_ref or native_boundary:
+    if native_ref or native_boundary or seoul:
         report["panel"]["selection_manifest_sha256"] = panel["selection_manifest_sha256"]
     report["waveform_metrics"] = sealed["waveforms"]
     report["actual_cases"] = len(panel["cases"])

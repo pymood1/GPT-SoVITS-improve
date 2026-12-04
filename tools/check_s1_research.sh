@@ -104,3 +104,5 @@ PY
 
 # Native S1-to-S2 boundary, scoped RNG and exact PCM replay guard.
 python -m unittest discover -s tests -p "test_s1_v38*.py"
+
+python -m unittest discover -s tests -p "test_s1_v39*.py"
