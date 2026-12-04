@@ -1,6 +1,5 @@
 {
-  "code_sha": "98c3f5cab732c884dd6851009537d983fbbf1ff8",
-  "profile": "public-ko-v37-feasibility-recover",
-  "source_kernel": "pymood1/gpt-sovits-s1-next-46639424243",
-  "expected_result_sha": "d77f2f4971c3e72f98707b14cb4aa35416c8382c"
+  "code_sha": "d52dab2b61f95c3d92ee3ba62e65a981e8c3b2d5",
+  "profile": "public-ko-native-reference-overlap-v37",
+  "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591"
 }
