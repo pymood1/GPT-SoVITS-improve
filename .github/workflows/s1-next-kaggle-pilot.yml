@@ -10,7 +10,7 @@ jobs:
   request:
     if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'research/s1-next-distillation-20261126'
     runs-on: ubuntu-latest
-    timeout-minutes: 24
+    timeout-minutes: 48
     outputs:
       submit: ${{ steps.request.outputs.submit }}
       observe: ${{ steps.request.outputs.observe }}
@@ -79,7 +79,7 @@ jobs:
           r=json.loads(Path(sys.argv[1]).read_text())
           req=json.loads(Path("tools/s1_next_pilot_request.json").read_text())
           assert r["code_sha"]==req["expected_result_sha"] and r["status"]=="completed"
-          if req["profile"] in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover"):
+          if req["profile"] in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover","public-ko-v39-seoul-feasibility-recover"):
               Path(sys.argv[1]).unlink()
           else:
               print("S1_NEXT_RESULT_BEGIN")
@@ -139,7 +139,7 @@ jobs:
               shutil.copyfile(p,root/f"old-gpu{i}.jsonl")
           PY
             python tools/s1_v31_ratio_calibration.py --root "$RUNNER_TEMP/observe"
-          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-short-real-inventory-recover","public-ko-cv17-short-real-inventory-recover","public-ko-short-source-survey-recover","public-ko-cv22-short-real-inventory-recover","public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover"))'; then
+          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-short-real-inventory-recover","public-ko-cv17-short-real-inventory-recover","public-ko-short-source-survey-recover","public-ko-cv22-short-real-inventory-recover","public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover","public-ko-v39-seoul-feasibility-recover"))'; then
             # Private split identities require authenticated recovery, but only
             # public parquet metadata is scanned. No GPU submission.
             python -m pip install --disable-pip-version-check pyarrow huggingface_hub fsspec
@@ -166,10 +166,15 @@ jobs:
               assert p.is_file() and 0<p.stat().st_size<20_000_000
               shutil.copyfile(p,root/local)
           PY
-            if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover"))'; then
+            if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover","public-ko-v39-seoul-feasibility-recover"))'; then
               python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu 'torch==2.10.0+cpu'
               python -m pip install --disable-pip-version-check 'numpy<2' scipy tqdm 'transformers>=4.51,<5' 'huggingface_hub>=0.32,<1' sentencepiece                 cn2an pypinyin g2p_en wordsegment nltk jieba_fast jieba chardet imageio-ffmpeg                 split-lang 'fast_langdetect>=1.0.1' g2pk2 ko_pron jamo python_mecab_ko PyYAML                 pyopenjtalk ToJyutping opencc
-              if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v37-feasibility-recover")'; then
+              if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v39-seoul-feasibility-recover")'; then
+                CHECK=tools.s1_v39_seoul_feasibility
+                REPORT=v39-feasibility.json
+                python -m pip install --disable-pip-version-check soundfile
+                python -m unittest discover -s tests -p "test_s1_v39*.py"
+              elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v37-feasibility-recover")'; then
                 CHECK=tools.s1_v37_feasibility
                 REPORT=v37-feasibility.json
                 python -m unittest discover -s tests -p "test_s1_v37*.py"
@@ -180,8 +185,20 @@ jobs:
                 CHECK=tools.s1_v35_feasibility
                 REPORT=v35-feasibility.json
               fi
-              CUDA_VISIBLE_DEVICES="" PYTHONPATH=.:GPT_SoVITS OMP_NUM_THREADS=2 MKL_NUM_THREADS=2 \
+              export CUDA_VISIBLE_DEVICES="" PYTHONPATH=.:GPT_SoVITS OMP_NUM_THREADS=2 MKL_NUM_THREADS=2
+              if [ "$CHECK" = tools.s1_v39_seoul_feasibility ]; then
+                v39="$RUNNER_TEMP/v39-public-audio"
+                mkdir -m 700 "$v39"
+                df --output=avail -B1 "$v39" | tail -n 1 | awk '{exit !($1 >= 6500000000)}'
+                curl --fail --silent --show-error --location --max-time 150 --max-filesize 65000000 \
+                  "https://openslr.elda.org/resources/113/label.tgz" -o "$v39/label.tgz"
+                timeout 1440 python -m tools.s1_v39_fetch_sound "$v39" > "$v39/source.json"
+                SOUND_SHA=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["sound_archive_sha256"])' "$v39/source.json")
+                TMPDIR="$v39" timeout 850 python -m "$CHECK" "$RUNNER_TEMP/observe" \
+                  "$v39/label.tgz" "$v39/sound.tgz" "$SOUND_SHA" > "$RUNNER_TEMP/$REPORT"
+              else
                 timeout 850 python -m "$CHECK" "$RUNNER_TEMP/observe" > "$RUNNER_TEMP/$REPORT"
+              fi
               cat "$RUNNER_TEMP/$REPORT"
               mv "$RUNNER_TEMP/$REPORT" "$RUNNER_TEMP/observe/$REPORT"
             elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-short-real-inventory-recover")'; then
@@ -238,6 +255,7 @@ jobs:
             ${{ runner.temp }}/observe/v35-feasibility.json
             ${{ runner.temp }}/observe/v36-feasibility.json
             ${{ runner.temp }}/observe/v37-feasibility.json
+            ${{ runner.temp }}/observe/v39-feasibility.json
           if-no-files-found: ignore
           retention-days: 14
   pilot:
