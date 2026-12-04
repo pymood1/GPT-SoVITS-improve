@@ -7,7 +7,7 @@ from pathlib import Path
 from tools.s1_v37_worker import DIAGNOSTIC, record_failure
 
 
-def execute(meta, output, revision, data, phase):
+def execute(meta, output, revision, data, phase, *, stage_probe=False):
     import torch
     from scipy.io import wavfile
     from TTS_infer_pack.TTS import TTS,TTS_Config
@@ -36,6 +36,9 @@ def execute(meta, output, revision, data, phase):
     raw={}
     originals={r["id"]:r for r in observed}
     active={item[role]["id"] for item in panel["cases"] for role in ("target","baseline","higher_overlap")}
+    if stage_probe:
+        from tools.s1_v41_observer import LIMIT
+        active={item["baseline"]["id"] for item in panel["cases"][:LIMIT]}
     def clip(r,y,sr):
         i=r["id"]
         if r["pcm_sha256"]!=originals[i]["pcm_sha256"] or i in files or i not in active:
@@ -48,7 +51,7 @@ def execute(meta, output, revision, data, phase):
     with inner_zip(data/"sound.tgz") as z:
         adult,_=catalog(z)
         measured,rejections=measure_windows(z,adult,[originals[i] for i in sorted(active)],on_clip=clip)
-    if rejections or len(measured)!=24 or set(files)!=active:
+    if rejections or len(measured)!=len(active) or set(files)!=active:
         raise ValueError("Incomplete locked Seoul wave matrix")
 
     phase["phase"]="model_load"
@@ -64,6 +67,16 @@ def execute(meta, output, revision, data, phase):
         engine.text_preprocessor.multilingual_bert=None
         if engine.precision!=torch.float32:
             raise ValueError("Unexpected TTS precision")
+
+        if stage_probe:
+            from tools.s1_v41_observer import aggregate, observe
+            phase["phase"]="native_render"
+            with torch.inference_mode():
+                reports=[observe(engine, lambda: native_pcm(engine, case, case["baseline"],
+                    files[case["baseline"]["id"]])) for case in panel["cases"][:LIMIT]]
+            phase["phase"]="seal"
+            (output/"v41-stage-summary.json").write_text(json.dumps(aggregate(reports),allow_nan=False))
+            return
 
         def render(case):
             role=dict(base=case["baseline"],high=case["higher_overlap"])
@@ -88,10 +101,11 @@ if __name__=="__main__":
     p.add_argument("output",type=Path)
     p.add_argument("revision")
     p.add_argument("data",type=Path)
+    p.add_argument("--stage-probe",action="store_true")
     a=p.parse_args()
     phase={"phase":"imports"}
     try:
-        execute(a.repo_meta,a.output,a.revision,a.data,phase)
+        execute(a.repo_meta,a.output,a.revision,a.data,phase,stage_probe=a.stage_probe)
     except Exception as e:
         record_failure(a.output.parent/DIAGNOSTIC,phase["phase"],e)
         raise
