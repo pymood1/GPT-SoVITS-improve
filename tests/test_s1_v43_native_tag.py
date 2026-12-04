@@ -4,7 +4,7 @@ import unittest
 
 import numpy as np
 
-from tools.s1_v43_native_tag import probe
+from tools.s1_v43_native_tag import panel_summary, probe
 from tools.s1_v43_reference_tag import TAGS
 
 
@@ -69,7 +69,13 @@ class TestNative(unittest.TestCase):
         self.assertIs(e.prompt_cache["raw_audio"],orig)
         self.assertNotIn("using_vocoder_synthesis",e.__dict__)
         for tag in TAGS:
-            self.assertGreater(result[tag]["own_vs_wrong"],20.)
+            self.assertGreater(result["output"][tag]["own_vs_wrong"],20.)
+            self.assertGreater(result["input"][tag]["own_vs_wrong"],20.)
+        s=panel_summary([result]*4)
+        self.assertEqual(s["exact_sham_cases"],4)
+        self.assertTrue(s["supports_specific_path_transfer"])
+        with self.assertRaises(ValueError):
+            panel_summary([result]*3)
 
     def test_cache_restored_when_failed(self):
         e=Dummy()
