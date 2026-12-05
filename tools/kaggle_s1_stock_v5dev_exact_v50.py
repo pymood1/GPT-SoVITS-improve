@@ -1,0 +1,192 @@
+"""Single-T4 v5dev reference-cache parity pilot; aggregate JSON only."""
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import site
+import subprocess
+import sys
+import tempfile
+import time
+import wave
+
+PROFILE = "public-ko-stock-v5dev-exact-v50"
+SOURCE_SLUG = "gpt-sovits-s1-next-45952006429"
+SOURCE_KERNEL = "pymood1/" + SOURCE_SLUG
+SOURCE_SHA = "8edca921ad16e76c9786bcc1c43ad140a06534a2"
+SPEED_SHA = "7074c439a2964c01abe8605eff19d818238015ad"
+REPO_URL = "https://github.com/pymood1/GPT-SoVITS-improve.git"
+TARGET_TEXT = "오늘은 창문을 열고 잠깐 바람을 쐬고 싶어요."
+RESULT = Path("/kaggle/working/s1-next-result.json")
+SHA = re.compile("[0-9a-f]{40}")
+DIGEST = re.compile("[0-9a-f]{64}")
+
+
+def validate_request(req):
+    if (set(req) != {"profile", "source_kernel", "code_sha"}
+            or req["profile"] != PROFILE or req["source_kernel"] != SOURCE_KERNEL
+            or not SHA.fullmatch(req["code_sha"])):
+        raise ValueError("Unexpected benchmark request")
+
+
+def source_reference(mount):
+    matches = [p for p in mount.rglob("s1-next-result.json") if SOURCE_SLUG in p.parts]
+    if len(matches) != 1:
+        raise ValueError("Expected one pinned source mount")
+    source = json.loads(matches[0].read_text())
+    if (source.get("code_sha") != SOURCE_SHA or source.get("status") != "completed"
+            or source.get("actual_cases") != 432 or not source.get("workers")
+            or any(source["workers"].values())):
+        raise ValueError("Source manifest identity mismatch")
+    root = (matches[0].parent / "expanded-alignment/ko_guard").resolve()
+    manifest_path = root / "manifest.json"
+    if manifest_path.stat().st_size > 1_000_000:
+        raise ValueError("Unexpectedly large reference manifest")
+    manifest = json.loads(manifest_path.read_text())
+    if (manifest.get("dataset") != "kresnik/zeroth_korean"
+            or manifest.get("license") != "CC-BY-4.0" or manifest.get("split") != "test"
+            or manifest.get("sample_rate") != 16000
+            or manifest.get("verified_same_speaker") is not True
+            or len(manifest["pairs"]) != 2
+            or not SHA.fullmatch(manifest["revision"])):
+        raise ValueError("Wrong licensed source identity")
+    item = manifest["pairs"][0]["reference"]
+    path = (root / item["path"]).resolve(strict=True)
+    prompt = item["text"]
+    if (not path.is_relative_to(root) or Path(item["path"]).name != item["path"]
+            or not path.is_file() or not 96_000 < path.stat().st_size < 322_000
+            or not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 400
+            or not DIGEST.fullmatch(item["pcm_sha256"])):
+        raise ValueError("Invalid reference metadata")
+    with path.open("rb") as fh:
+        digest = hashlib.file_digest(fh, "sha256").hexdigest()
+    if digest != item["pcm_sha256"]:
+        raise ValueError("Reference PCM file checksum mismatch")
+    with wave.open(str(path)) as wav:
+        if (wav.getframerate() != 16000 or wav.getsampwidth() != 2
+                or wav.getnchannels() != 1 or not 48_000 <= wav.getnframes() <= 160_000):
+            raise ValueError("Wrong reference WAV format")
+    return path, prompt.strip(), manifest["revision"]
+
+
+def validate_metrics(data):
+    count_fields = {"identical_pcm_pairs": 6, "warmed_requests_with_hits": 6}
+    other_fields = {"minimum_optimized_hits", "baseline_repeat_control",
+                    "baseline_median_seconds", "optimized_median_seconds",
+                    "paired_median_savings_ms", "pairs_faster", "cuda_device", "torch_version"}
+    if (set(data) != set(count_fields) | other_fields
+            or any(type(data[k]) is not int or data[k] != v for k, v in count_fields.items())
+            or data["baseline_repeat_control"] is not True
+            or type(data["minimum_optimized_hits"]) is not int or data["minimum_optimized_hits"] < 1
+            or type(data["pairs_faster"]) is not int or not 0 <= data["pairs_faster"] <= 6
+            or any(type(data[k]) not in (int, float) or not math.isfinite(data[k]) for k in
+                   ("baseline_median_seconds", "optimized_median_seconds", "paired_median_savings_ms"))
+            or min(data["baseline_median_seconds"], data["optimized_median_seconds"]) <= 0
+            or data["cuda_device"] not in ("Tesla T4", "NVIDIA Tesla T4", "NVIDIA T4")
+            or not re.fullmatch(r"[0-9][0-9A-Za-z.+_-]{2,60}", data["torch_version"])):
+        raise ValueError("Invalid or unbounded benchmark report")
+    return data
+
+
+def run(req, report, private):
+    validate_request(req)
+    report["stage"] = "source"
+    ref, prompt, source_revision = source_reference(Path("/kaggle/input"))
+    report.update(source_dataset="kresnik/zeroth_korean", source_revision=source_revision,
+                  license="CC-BY-4.0", source_attribution="Zeroth Project, OpenSLR SLR40")
+    report["stage"] = "checkout"
+    root = private / "runtime"
+    root.mkdir()
+    env = dict(os.environ, HF_HOME="/kaggle/tmp/huggingface", TMPDIR="/kaggle/tmp",
+               PYTHONUNBUFFERED="1", PYTHONPATH=os.pathsep.join((str(root), str(root / "GPT_SoVITS"))),
+               OMP_NUM_THREADS="2", MKL_NUM_THREADS="2", CUDA_VISIBLE_DEVICES="0")
+
+    def quiet(argv, label, timeout):
+        log = private / (label + ".log")
+        with log.open("w") as out:
+            # No runtime logs are exported; they may contain prompt/audio metadata.
+            subprocess.run(argv, cwd=root, env=env, stdout=out, stderr=subprocess.STDOUT,
+                           check=True, timeout=timeout)
+        return log
+
+    quiet(["git", "init"], "init", 60)
+    quiet(["git", "fetch", "--depth", "1", REPO_URL, SPEED_SHA], "fetch", 240)
+    quiet(["git", "checkout", "--detach", "FETCH_HEAD"], "checkout", 90)
+    if quiet(["git", "rev-parse", "HEAD"], "rev", 30).read_text().strip() != SPEED_SHA:
+        raise ValueError("Speed checkout SHA mismatch")
+    report["stage"] = "hardware"
+    gpus = quiet(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
+                 "gpu", 30).read_text().splitlines()
+    if len(gpus) != 1 or gpus[0].strip() not in ("Tesla T4", "NVIDIA Tesla T4", "NVIDIA T4"):
+        raise ValueError("Expected exactly one T4")
+    report["stage"] = "setup"
+    setup = root / "tools/colab_fast_setup.py"
+    original = setup.read_bytes()
+    try:
+        setup.write_bytes(original.replace(b"/content/", b"/kaggle/tmp/"))
+        quiet([sys.executable, "-u", str(setup)], "setup", 1700)
+    finally:
+        setup.write_bytes(original)
+    # Fresh interpreter after setup so installed libraries and CUDA paths are used.
+    libs = [str(p) for d in site.getsitepackages() for p in sorted(Path(d).glob("nvidia/*/lib"))]
+    libs += [str(p) for p in (Path("/usr/local/cuda/lib64"), Path("/usr/lib/x86_64-linux-gnu")) if p.is_dir()]
+    env["LD_LIBRARY_PATH"] = os.pathsep.join(dict.fromkeys(libs + [
+        p for p in env.get("LD_LIBRARY_PATH", "").split(":") if p]))
+    nltk_home = private / "nltk_data"
+    nltk_home.mkdir()
+    env["NLTK_DATA"] = str(nltk_home)
+    quiet([sys.executable, "-c", """
+import os
+import nltk
+name = "averaged_perceptron_tagger_eng"
+home = os.environ["NLTK_DATA"]
+try:
+    nltk.data.find("taggers/" + name + "/")
+except LookupError:
+    if not nltk.download(name, download_dir=home, quiet=True, raise_on_error=True):
+        raise RuntimeError("NLTK preflight failed")
+assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
+"""], "frontend", 180)
+    quiet(["git", "diff", "--exit-code", "HEAD", "--"], "runtime-integrity", 45)
+    report["stage"] = "benchmark"
+    try:
+        log = quiet([sys.executable, "-u", "-m", "tools.check_stock_v5dev_exact",
+                     "--ref", str(ref), "--prompt", prompt, "--text", TARGET_TEXT], "benchmark", 900)
+    except subprocess.CalledProcessError:
+        log_tail = (private / "benchmark.log").read_text(errors="replace").splitlines()[-6:]
+        names = {
+            "Stock repeated PCM differs before timing": "stock_repeat_unstable",
+            "Stock repeated PCM differs at a failed seed": "stock_repeat_unstable",
+            "Stock PCM changed by the end of timing": "stock_repeat_unstable",
+            "Native PCM changed at fixed seed": "pcm_mismatch",
+            "An optimized measured request did not hit": "cache_miss",
+            "Baseline took a cache hit": "baseline_hit",
+            "Not the pinned stock checkpoint": "checkpoint_mismatch",
+        }
+        report["benchmark_failure"] = next((label for prefix, label in names.items()
+                                            if any(line.startswith(prefix) for line in log_tail)),
+                                           "runtime_error")
+        raise
+    metrics = json.loads(log.read_text().splitlines()[-1])
+    report.update(status="completed", stage="finished", metrics=validate_metrics(metrics))
+
+
+def main(req):
+    start = time.monotonic()
+    report = dict(status="failed", stage="request", code_sha=req["code_sha"],
+                  speed_code_sha=SPEED_SHA, profile=PROFILE, training_performed=False)
+    try:
+        with tempfile.TemporaryDirectory(prefix="v50-speed-", dir="/kaggle/tmp") as d:
+            run(req, report, Path(d))
+    except Exception as exc:
+        report["error_type"] = type(exc).__name__
+    finally:
+        report["seconds"] = round(time.monotonic() - start, 3)
+        RESULT.write_text(json.dumps(report, allow_nan=False, sort_keys=True))
+        print("V50", report["status"], report["stage"], flush=True)
+
+
+if __name__ == "__main__":
+    main(REQUEST)

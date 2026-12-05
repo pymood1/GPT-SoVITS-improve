@@ -1,0 +1,80 @@
+"""CPU-only checks of the V50 submission contract, never launch a GPU."""
+import hashlib
+import json
+from pathlib import Path
+import tempfile
+import unittest
+import wave
+
+from tools import kaggle_s1_stock_v5dev_exact_v50 as pilot
+
+
+class StockPilotTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.mount = Path(tmp.name)
+        self.kernel = self.mount/pilot.SOURCE_SLUG
+        self.root = self.kernel/"expanded-alignment/ko_guard"
+        self.root.mkdir(parents=True)
+        self.path = self.root/"fixture.wav"
+        with wave.open(str(self.path), "wb") as wav:
+            wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+            wav.writeframes(b"\x01\x00"*48000)
+        self.source = dict(code_sha=pilot.SOURCE_SHA, status="completed",
+                           actual_cases=432, workers={"a": 0})
+        item = dict(path=self.path.name, text="fixture",
+                    pcm_sha256=hashlib.sha256(self.path.read_bytes()).hexdigest())
+        self.manifest = dict(dataset="kresnik/zeroth_korean", license="CC-BY-4.0",
+                             split="test", sample_rate=16000, verified_same_speaker=True,
+                             revision="a"*40, pairs=[{"reference": item}, {"reference": item}])
+
+    def write(self):
+        (self.kernel/"s1-next-result.json").write_text(json.dumps(self.source))
+        (self.root/"manifest.json").write_text(json.dumps(self.manifest))
+
+    def test_pinned_reference(self):
+        self.write()
+        self.assertEqual(pilot.source_reference(self.mount), (self.path, "fixture", "a"*40))
+
+    def test_wrong_source_revision_stop(self):
+        self.source["code_sha"] = "b"*40
+        self.write()
+        with self.assertRaises(ValueError):
+            pilot.source_reference(self.mount)
+
+    def test_modified_wav_stop(self):
+        self.write()
+        with self.path.open("ab") as f:
+            f.write(b"bad")
+        with self.assertRaises(ValueError):
+            pilot.source_reference(self.mount)
+
+    def test_path_escape_stop(self):
+        item = self.manifest["pairs"][0]["reference"]
+        (self.root.parent/"fixture.wav").write_bytes(self.path.read_bytes())
+        item["path"] = "../fixture.wav"
+        self.write()
+        with self.assertRaises(ValueError):
+            pilot.source_reference(self.mount)
+
+    def test_request_must_be_pinned_single_corpus(self):
+        req = dict(code_sha="b"*40, profile=pilot.PROFILE, source_kernel=pilot.SOURCE_KERNEL)
+        pilot.validate_request(req)
+        with self.assertRaises(ValueError):
+            pilot.validate_request(dict(req, source_kernel="other"))
+
+    def test_numeric_result_only(self):
+        good = dict(identical_pcm_pairs=6, warmed_requests_with_hits=6,
+                    minimum_optimized_hits=1, baseline_repeat_control=True, baseline_median_seconds=1.,
+                    optimized_median_seconds=1.01, paired_median_savings_ms=-10.,
+                    pairs_faster=1, cuda_device="Tesla T4", torch_version="2.10.0+cu128")
+        self.assertEqual(pilot.validate_metrics(good), good)
+        for extra in (dict(prompt="must not export"), dict(cuda_device="5060 Ti"),
+                      dict(identical_pcm_pairs=5), dict(baseline_median_seconds=float("nan"))):
+            with self.assertRaises(ValueError):
+                pilot.validate_metrics(dict(good, **extra))
+
+
+if __name__ == "__main__":
+    unittest.main()

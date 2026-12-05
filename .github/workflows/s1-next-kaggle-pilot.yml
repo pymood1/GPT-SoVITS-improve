@@ -361,6 +361,7 @@ jobs:
           python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
           bash tools/check_s1_research.sh
           python -m pip install numpy soundfile
+          python -m unittest discover -s tests -p 'test_s1_stock_v5dev_exact_v50.py'
           python -m py_compile tools/s1_s2_acoustic_isolation.py tools/kaggle_s1_s2_acoustic_isolation.py
           python tools/s1_s2_acoustic_isolation.py --selftest
           python -m py_compile tools/s1_s2_acoustic_cfg.py tools/kaggle_s1_s2_acoustic_cfg.py
