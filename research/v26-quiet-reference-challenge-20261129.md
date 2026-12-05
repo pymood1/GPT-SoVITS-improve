@@ -1,0 +1,7 @@
+# V26 fixed-token quiet-reference challenge
+
+V25 (run 46177409316, 192 cases) baseline CER 7.8498%, speaker cosine 0.825800; blanket gain CER 8.8737%, cosine 0.828474. Do not promote. Post-hoc RMS association from V24/V25 is hypothesis-generating, not independent evidence.
+
+V26 uses 8 new Zeroth Korean speakers, two targets, two fixed-token seeds, five arms (160 cases). Exclude V17/21/23/24/25 speaker, text and waveform hashes. At CFG 1.3, full guidance, Euler 32, fixed noise 0.875: native cfg13; quiet_raw (attenuate only to -38 dBFS); quiet_gain13 (old -23 dBFS level matching); quiet_hard (below -36 dBFS, max +6 dB); quiet_soft (continuous max +6 dB toward -36 dBFS). All share original S1 prompt and target tokens; compare quiet_hard/soft versus quiet_raw within speaker, and native cfg13 as reference. Record conditioned RMS per case. Controlled attenuation isolates level sensitivity but preserves SNR, and is NOT natural low-SNR validation. Follow up on natural quiet cohorts only if warranted. No stable branch changes.
+
+CPU tests: existing regression plus quiet attenuation, boundary continuity, silence, peak and gain limits. GPU request must be separate pinned-parent commit after CPU checks. No GPU result claimed here. Candidate gate: compare paired CER and speaker cosine vs quiet_raw, inspect native gap and blind audio; no promotion without independent natural-reference and listening validation.

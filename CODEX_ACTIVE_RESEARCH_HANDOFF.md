@@ -8,6 +8,30 @@
 
 ---
 
+## Current continuation checkpoint — 2026-12-01 KST
+
+**Training design freeze:** user explicitly requested sufficient design before GPU learning. Read [S1_TRAINING_DESIGN_FREEZE](research/S1_TRAINING_DESIGN_FREEZE.md) first. V28 stock S1 beats eos4 (CER 4.04% vs 8.68%, severe short 0 vs 1, SV .8501 vs .8301). Archive eos4; no new GPU training request. Implement and verify CPU/data/teacher parity gates before training and ask for progression authorization. Separate stock fine-tune from incremental new architecture. Keep main/V1 unchanged.
+
+Synthetic supervision extension: see [design](research/S1_SYNTHETIC_SEMANTIC_DATA_DESIGN.md) and [implementation status](research/S1_SYNTHETIC_IMPLEMENTATION_STATUS.md). First CPU schema/loss/trace adapter implemented. Real inventory, pinned loader, batch writer, mixed trainer and real quality checks are still pending; no GPU request.
+
+V29 bounded real-asset preflight implemented after CPU schema regression passed 46458623185; see [V29 preflight](research/V29_SYNTHETIC_PREFLIGHT.md). It does not train or approve labels. Full training gates remain in force. Existing workflow definitions retained after review.
+
+V29 real preflight passed (46459491732), 24/24 aligned, max native logit error 1.1444e-5. User prefers one allocation: [V30 staged pilot](research/V30_SINGLE_JOB_PILOT.md) generates 1000 pseudo labels, gates automatic quality, then trains matched small head-only controls and scores fresh validation; no new full architecture or release claim.
+
+V30 succeeded (46582762591), mixed CER 5.20% vs stock 5.61% and real 5.96%, 1000/1000 structural generation. User requests generalization evaluation and **preflight only** for 10k; see [audit and scale preflight](research/V30_GENERALIZATION_AND_SCALE_PREFLIGHT.md). No 10k generation/training authorized. Read-only recovery only; current corpus has 2461 eligible unique texts.
+
+User now authorizes expansion. [V31 staged scale](research/V31_STAGED_SCALE.md) reuses V30, adds distinct licensed Tatoeba text in gated stages, matched 1k vs expanded mixed head pilots and generalized validation metrics. Full 10k not guaranteed; no release.
+
+V31 first run 46604688078 failed at external target schema, no new rows/training; 9000 unique Tatoeba texts secured. Retry pins and repairs the archived plan, adds actual make_record fixture, distributes length bins across stages. See V31_STAGED_SCALE.md. No production change.
+
+V31 retry 46639424243 generated 2000 new rows, 1981 structurally valid, but 64-case audit CER 13.89%, SV .79267; no training. Recover archived diagnostics CPU-only, preserve gate and old models. See V31_STAGED_SCALE.md.
+
+## Historical continuation checkpoint — 2026-11-29
+
+The older emotion/LoRA research below is historical context. For the active autonomous V2 track, read [V2_RELEASE_DECISION](research/V2_RELEASE_DECISION.md) first. Stable V1 remains on main; do not merge the research branch as a release. The public V26 quiet-reference GPU request (kernel 46255885879) completed and was recovered (observer job 141398497585); see V2_RELEASE_DECISION.md for paired analysis. Do not resubmit V26. V27 bounded native/oracle replay launcher and previous V2 release evidence check passed CPU CI (46271943169, 46272266044); neither V27 nor practical V2 has GPU/listening validation. The next GPU decision depends on V26 terminal evidence and quota. Avoid increasing experiment count without a direct practical benefit. No private audio/transcripts in Git.
+
+Maintenance: GPU routing now has one source of truth at tools/s1_pilot_profiles.json, validated by tools/s1_pilot_registry.py. All 37 previously allowlisted profiles, source dependencies, launchers, and effective timeouts were migrated mechanically; no explicit GPU request was changed. CPU regression passed (46272639841); paired synthesis harness CPU checks passed (46272886479). Observation and recovery remain separate read-only routes. For future research, update the registry and one focused worker, not repeated workflow allowlists. Account usage/quota tool unavailable in this session; quota unknown.
+
 ## Development experiment harness
 
 The current fast iteration loop intentionally separates implementation from
@@ -1087,3 +1111,11 @@ This is a recommendation, not a rigid rule. Codex may reorder tasks when new evi
 # 29. Current bottom line
 
 Current evidence supports:
+
+
+## Local-first CPU policy — 2026-12-02
+User requires local ChatGPT CPU tests before commits; use Actions only when private data retrieval or actual GPU execution is necessary. V31 direct audit CLI verified with synthetic 2000 rows/64 cases locally, 1000 randomized edit checks and 5 corrupt input rejection cases. Existing private artifacts must still be recovered through credentialed read-only Actions. No gate relaxation or GPU resubmission.
+
+
+## V32 active experiment — 2026-12-02
+CPU gate complete: pinned CV22 rev ae911de250fe9375d08e2daa2105b671d659d446, 357/357 audio passed decode/integrity, 260 cal/40 speakers and 97 audit/17 speakers. V32 verifies all V31 archived phone sequences, fits only real token/phone fences, screens 1981 structural pseudo rows, requires a 64-case accepted waveform gate, then conditionally trains matched 1k-control vs screened-expanded output heads in one T4x2 allocation. XLS-R is secondary descriptive ASR only. No 10k generation or main promotion.

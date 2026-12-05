@@ -1,0 +1,61 @@
+{
+  "code_sha": "280f7000f585219ad4397c748c0f220c22cfe5e4",
+  "profile": "public-ko-seoul-reference-polarity-v46",
+  "status": "completed",
+  "stage": "finished",
+  "actual_cases": 4,
+  "training_performed": false,
+  "cfm_synthesis_performed": true,
+  "checkpoint_sha256": {
+    "gsv-v5-pretrained/s2Gv5dev.pth": "16c11fc588a9229a479316a11fc0f518087e79773f5271666a90b39d50460407",
+    "gsv-v5-pretrained/vocoder.pth": "b7543c83222aa2105bb4efb56845086bc5f2eeba61243d723ffa062052b3221f",
+    "s1v3.ckpt": "87133414860ea14ff6620c483a3db5ed07b44be42e2c3fcdad65523a729a745a",
+    "v2Pro/s2Gv2ProPlus.pth": "d42a22bbbf65fb2bbdd45ad6a66841156977db45c7aabe0a6992ff378d9c7d3b"
+  },
+  "native_s1_inference_performed": true,
+  "source": {
+    "sound_sha256": "62809cbc76651c857f0d1042f7d8678eb53eaf070bd19c91430a4db5b4eb2e30",
+    "label_sha256": "63c3f8ffa6976307a732689d6c5be7b2db4ec20f14bf276faf98c886add0d24b",
+    "panel_lock_sha256": "7a71de12f6a3ba81da47a0d6cb68c3128cfe8eb22db37cd52c7cdfc12889bd3d"
+  },
+  "polarity_localization": {
+    "actual_cases": 4,
+    "total_native_renders": 24,
+    "exact_sham_cases": 4,
+    "input_control_passed": 4,
+    "selected_db": -18,
+    "output_joint_positive_cases": 2,
+    "supports_specific_path_transfer": false,
+    "contrast_ranges_db": {
+      "504": {
+        "own_vs_clean": [
+          -0.8519886334558611,
+          3.5372265681576227
+        ],
+        "own_vs_wrong": [
+          2.798994227576761,
+          9.336408459174471
+        ],
+        "wrong_vs_clean": [
+          -7.112475020362109,
+          0.05388209625225367
+        ]
+      },
+      "616": {
+        "own_vs_clean": [
+          0.48514201249534594,
+          9.82515977944846
+        ],
+        "own_vs_wrong": [
+          3.087310165034051,
+          8.903298005512035
+        ],
+        "wrong_vs_clean": [
+          -7.002369038565996,
+          0.9218617739364271
+        ]
+      }
+    },
+    "production_approved": false
+  }
+}

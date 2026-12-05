@@ -1,0 +1,279 @@
+{
+  "code_sha": "a26a9991b39b33956073ffba274ba78b15cbef62",
+  "profile": "public-ko-seoul-release-v1-benchmark-v44",
+  "status": "completed",
+  "stage": "finished",
+  "actual_cases": 4,
+  "training_performed": false,
+  "cfm_synthesis_performed": true,
+  "checkpoint_sha256": {
+    "gsv-v5-pretrained/s2Gv5dev.pth": "16c11fc588a9229a479316a11fc0f518087e79773f5271666a90b39d50460407",
+    "gsv-v5-pretrained/vocoder.pth": "b7543c83222aa2105bb4efb56845086bc5f2eeba61243d723ffa062052b3221f",
+    "s1v3.ckpt": "87133414860ea14ff6620c483a3db5ed07b44be42e2c3fcdad65523a729a745a",
+    "v2Pro/s2Gv2ProPlus.pth": "d42a22bbbf65fb2bbdd45ad6a66841156977db45c7aabe0a6992ff378d9c7d3b"
+  },
+  "actual_seed_pairs": 40,
+  "native_s1_inference_performed": true,
+  "release_pins": {
+    "v1_s2_sha256": "a90059c4ffe33244fae2b3cc4b2ba3358294fcb366262c455bfedb07081652a5",
+    "v1_zip_sha256": "152a286fc4f3abcee414371012e3cc26701e53d5cb192fcc04c683f07ab61817",
+    "release_revision": "530c5feff4ac39c30b2da30bf7298f1e77b3060b"
+  },
+  "source": {
+    "label_sha256": "63c3f8ffa6976307a732689d6c5be7b2db4ec20f14bf276faf98c886add0d24b",
+    "sound_sha256": "62809cbc76651c857f0d1042f7d8678eb53eaf070bd19c91430a4db5b4eb2e30",
+    "panel_lock_sha256": "7a71de12f6a3ba81da47a0d6cb68c3128cfe8eb22db37cd52c7cdfc12889bd3d"
+  },
+  "paired_release_benchmark": {
+    "asr": {
+      "whisper": {
+        "per_seed": [
+          {
+            "seed": 2027,
+            "stock_cer": 0.11627906976744186,
+            "v1_cer": 0.11627906976744186,
+            "gain_pairs": 0,
+            "tie_pairs": 4,
+            "loss_pairs": 0
+          },
+          {
+            "seed": 5003,
+            "stock_cer": 0.13953488372093023,
+            "v1_cer": 0.11627906976744186,
+            "gain_pairs": 1,
+            "tie_pairs": 3,
+            "loss_pairs": 0
+          },
+          {
+            "seed": 8699,
+            "stock_cer": 0.16279069767441862,
+            "v1_cer": 0.16279069767441862,
+            "gain_pairs": 0,
+            "tie_pairs": 4,
+            "loss_pairs": 0
+          },
+          {
+            "seed": 13997,
+            "stock_cer": 0.11627906976744186,
+            "v1_cer": 0.13953488372093023,
+            "gain_pairs": 1,
+            "tie_pairs": 2,
+            "loss_pairs": 1
+          },
+          {
+            "seed": 18313,
+            "stock_cer": 0.11627906976744186,
+            "v1_cer": 0.09302325581395349,
+            "gain_pairs": 1,
+            "tie_pairs": 3,
+            "loss_pairs": 0
+          },
+          {
+            "seed": 22531,
+            "stock_cer": 0.11627906976744186,
+            "v1_cer": 0.11627906976744186,
+            "gain_pairs": 1,
+            "tie_pairs": 2,
+            "loss_pairs": 1
+          },
+          {
+            "seed": 27409,
+            "stock_cer": 0.11627906976744186,
+            "v1_cer": 0.16279069767441862,
+            "gain_pairs": 0,
+            "tie_pairs": 3,
+            "loss_pairs": 1
+          },
+          {
+            "seed": 31793,
+            "stock_cer": 0.09302325581395349,
+            "v1_cer": 0.13953488372093023,
+            "gain_pairs": 0,
+            "tie_pairs": 2,
+            "loss_pairs": 2
+          },
+          {
+            "seed": 40709,
+            "stock_cer": 0.13953488372093023,
+            "v1_cer": 0.13953488372093023,
+            "gain_pairs": 0,
+            "tie_pairs": 4,
+            "loss_pairs": 0
+          },
+          {
+            "seed": 60497,
+            "stock_cer": 0.16279069767441862,
+            "v1_cer": 0.13953488372093023,
+            "gain_pairs": 1,
+            "tie_pairs": 2,
+            "loss_pairs": 1
+          }
+        ],
+        "pooled_counts": {
+          "stock": [
+            55,
+            430
+          ],
+          "v1": [
+            57,
+            430
+          ]
+        },
+        "worst_seed_p90": {
+          "stock": 0.44000000000000006,
+          "v1": 0.44000000000000006
+        },
+        "severe_total": {
+          "stock": 2,
+          "v1": 1
+        },
+        "raw_control_cer": 0.13953488372093023
+      },
+      "xlsr": {
+        "per_seed": [
+          {
+            "seed": 2027,
+            "stock_cer": 0.32558139534883723,
+            "v1_cer": 0.3488372093023256,
+            "gain_pairs": 1,
+            "tie_pairs": 1,
+            "loss_pairs": 2
+          },
+          {
+            "seed": 5003,
+            "stock_cer": 0.4186046511627907,
+            "v1_cer": 0.37209302325581395,
+            "gain_pairs": 2,
+            "tie_pairs": 1,
+            "loss_pairs": 1
+          },
+          {
+            "seed": 8699,
+            "stock_cer": 0.5116279069767442,
+            "v1_cer": 0.5348837209302325,
+            "gain_pairs": 1,
+            "tie_pairs": 2,
+            "loss_pairs": 1
+          },
+          {
+            "seed": 13997,
+            "stock_cer": 0.5348837209302325,
+            "v1_cer": 0.4418604651162791,
+            "gain_pairs": 3,
+            "tie_pairs": 0,
+            "loss_pairs": 1
+          },
+          {
+            "seed": 18313,
+            "stock_cer": 0.32558139534883723,
+            "v1_cer": 0.3953488372093023,
+            "gain_pairs": 1,
+            "tie_pairs": 1,
+            "loss_pairs": 2
+          },
+          {
+            "seed": 22531,
+            "stock_cer": 0.37209302325581395,
+            "v1_cer": 0.3488372093023256,
+            "gain_pairs": 3,
+            "tie_pairs": 0,
+            "loss_pairs": 1
+          },
+          {
+            "seed": 27409,
+            "stock_cer": 0.5116279069767442,
+            "v1_cer": 0.37209302325581395,
+            "gain_pairs": 3,
+            "tie_pairs": 1,
+            "loss_pairs": 0
+          },
+          {
+            "seed": 31793,
+            "stock_cer": 0.3488372093023256,
+            "v1_cer": 0.37209302325581395,
+            "gain_pairs": 2,
+            "tie_pairs": 0,
+            "loss_pairs": 2
+          },
+          {
+            "seed": 40709,
+            "stock_cer": 0.37209302325581395,
+            "v1_cer": 0.4418604651162791,
+            "gain_pairs": 1,
+            "tie_pairs": 1,
+            "loss_pairs": 2
+          },
+          {
+            "seed": 60497,
+            "stock_cer": 0.4883720930232558,
+            "v1_cer": 0.3488372093023256,
+            "gain_pairs": 3,
+            "tie_pairs": 1,
+            "loss_pairs": 0
+          }
+        ],
+        "pooled_counts": {
+          "stock": [
+            181,
+            430
+          ],
+          "v1": [
+            171,
+            430
+          ]
+        },
+        "worst_seed_p90": {
+          "stock": 0.8233333333333334,
+          "v1": 0.8800000000000001
+        },
+        "severe_total": {
+          "stock": 23,
+          "v1": 17
+        },
+        "raw_control_cer": 0.37209302325581395
+      }
+    },
+    "speaker_cosine_mean": {
+      "stock": 0.6412464052438736,
+      "v1": 0.6293944552540779
+    },
+    "technical": {
+      "stock": {
+        "seconds_render": {
+          "p50": 7.570050171000048,
+          "p90": 10.359611820099962
+        },
+        "real_time_factor": {
+          "p50": 3.9186453897798694,
+          "p90": 5.735385051736427
+        },
+        "clipped_fraction": {
+          "p50": 0,
+          "p90": 0
+        },
+        "edge_hf_p90_db": {
+          "p50": -43.5529392550156,
+          "p90": -37.240650696832795
+        }
+      },
+      "v1": {
+        "seconds_render": {
+          "p50": 7.8553119519999655,
+          "p90": 10.510097756200162
+        },
+        "real_time_factor": {
+          "p50": 4.047700597487719,
+          "p90": 5.931268136224744
+        },
+        "clipped_fraction": {
+          "p50": 0,
+          "p90": 0
+        },
+        "edge_hf_p90_db": {
+          "p50": -45.72713670747203,
+          "p90": -37.75257433244487
+        }
+      }
+    }
+  }
+}

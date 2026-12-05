@@ -1,0 +1,3 @@
+# V27 bounded replay launcher preparation
+
+V24 Korean native/oracle diagnostic is wired into private Kaggle launcher public-ko-replay-v27, with original V24 corpus and V17 per-seed EOS4 weights mounted. Exactly 32 syntheses (16 per seed) on two T4s, no training. Pin V24 control asset revision and require identical checkpoint hashes. Enforce native token/duration replay before scoring, use matched S2 settings, compare failure and clean-control strata separately. Report original CER, replay CER, oracle CER, SV and native stop reasons. Oracle target audio is diagnostic only, not an inference input. Save full result JSON and numerical backup. No GPU push in this commit: V26 remains the active remote job; CPU validation pending. Main unchanged.
