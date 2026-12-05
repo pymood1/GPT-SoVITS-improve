@@ -1,0 +1,273 @@
+{
+  "checkout": "7074c439a2964c01abe8605eff19d818238015ad",
+  "librosa": "0.11.0",
+  "torchaudio": "2.10.0+cpu",
+  "runs": [
+    {
+      "scope": "cpu_reference_mel_only",
+      "threads": 2,
+      "torch_version": "2.10.0+cpu",
+      "cases": [
+        {
+          "sample_rate": 16000,
+          "channels": 1,
+          "seconds": 3,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 3.025746,
+            "warm_hit": 0.037698,
+            "new_entry": 3.657211
+          },
+          "median_warm_savings_ms": 2.993255,
+          "median_new_entry_overhead_ms": 0.237442
+        },
+        {
+          "sample_rate": 16000,
+          "channels": 1,
+          "seconds": 6,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 5.724092,
+            "warm_hit": 0.043544,
+            "new_entry": 6.069024
+          },
+          "median_warm_savings_ms": 5.673911,
+          "median_new_entry_overhead_ms": 0.164264
+        },
+        {
+          "sample_rate": 16000,
+          "channels": 1,
+          "seconds": 10,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 9.373695,
+            "warm_hit": 0.066374,
+            "new_entry": 9.509423
+          },
+          "median_warm_savings_ms": 9.282896,
+          "median_new_entry_overhead_ms": 0.271314
+        },
+        {
+          "sample_rate": 32000,
+          "channels": 1,
+          "seconds": 3,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 3.192663,
+            "warm_hit": 0.037938,
+            "new_entry": 3.718017
+          },
+          "median_warm_savings_ms": 3.152964,
+          "median_new_entry_overhead_ms": 0.088423
+        },
+        {
+          "sample_rate": 32000,
+          "channels": 1,
+          "seconds": 6,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 4.588504,
+            "warm_hit": 0.048671,
+            "new_entry": 4.639178
+          },
+          "median_warm_savings_ms": 4.541511,
+          "median_new_entry_overhead_ms": -0.048259
+        },
+        {
+          "sample_rate": 32000,
+          "channels": 1,
+          "seconds": 10,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 7.578979,
+            "warm_hit": 0.066246,
+            "new_entry": 7.625839
+          },
+          "median_warm_savings_ms": 7.50772,
+          "median_new_entry_overhead_ms": 0.004988
+        },
+        {
+          "sample_rate": 48000,
+          "channels": 2,
+          "seconds": 3,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 3.494536,
+            "warm_hit": 0.038571,
+            "new_entry": 3.497446
+          },
+          "median_warm_savings_ms": 3.458357,
+          "median_new_entry_overhead_ms": 0.00532
+        },
+        {
+          "sample_rate": 48000,
+          "channels": 2,
+          "seconds": 6,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 6.392658,
+            "warm_hit": 0.05039,
+            "new_entry": 6.388194
+          },
+          "median_warm_savings_ms": 6.326707,
+          "median_new_entry_overhead_ms": 0.133156
+        },
+        {
+          "sample_rate": 48000,
+          "channels": 2,
+          "seconds": 10,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 11.314231,
+            "warm_hit": 0.072126,
+            "new_entry": 11.075929
+          },
+          "median_warm_savings_ms": 10.874143,
+          "median_new_entry_overhead_ms": -0.132482
+        }
+      ]
+    },
+    {
+      "scope": "cpu_reference_mel_only",
+      "threads": 2,
+      "torch_version": "2.10.0+cpu",
+      "cases": [
+        {
+          "sample_rate": 16000,
+          "channels": 1,
+          "seconds": 3,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 3.538231,
+            "warm_hit": 0.037716,
+            "new_entry": 3.508018
+          },
+          "median_warm_savings_ms": 3.498358,
+          "median_new_entry_overhead_ms": 0.190781
+        },
+        {
+          "sample_rate": 16000,
+          "channels": 1,
+          "seconds": 6,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 15.644372,
+            "warm_hit": 0.040239,
+            "new_entry": 16.604148
+          },
+          "median_warm_savings_ms": 15.59215,
+          "median_new_entry_overhead_ms": -1.271029
+        },
+        {
+          "sample_rate": 16000,
+          "channels": 1,
+          "seconds": 10,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 14.971984,
+            "warm_hit": 0.047414,
+            "new_entry": 14.927374
+          },
+          "median_warm_savings_ms": 14.907276,
+          "median_new_entry_overhead_ms": 0.067202
+        },
+        {
+          "sample_rate": 32000,
+          "channels": 1,
+          "seconds": 3,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 4.866188,
+            "warm_hit": 0.036215,
+            "new_entry": 3.760701
+          },
+          "median_warm_savings_ms": 4.64384,
+          "median_new_entry_overhead_ms": -0.151951
+        },
+        {
+          "sample_rate": 32000,
+          "channels": 1,
+          "seconds": 6,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 7.119165,
+            "warm_hit": 0.038824,
+            "new_entry": 5.118099
+          },
+          "median_warm_savings_ms": 7.067431,
+          "median_new_entry_overhead_ms": -0.06044
+        },
+        {
+          "sample_rate": 32000,
+          "channels": 1,
+          "seconds": 10,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 12.081488,
+            "warm_hit": 0.049404,
+            "new_entry": 13.745798
+          },
+          "median_warm_savings_ms": 12.035108,
+          "median_new_entry_overhead_ms": 0.491596
+        },
+        {
+          "sample_rate": 48000,
+          "channels": 2,
+          "seconds": 3,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 6.766576,
+            "warm_hit": 0.039536,
+            "new_entry": 7.55492
+          },
+          "median_warm_savings_ms": 6.726845,
+          "median_new_entry_overhead_ms": 1.620078
+        },
+        {
+          "sample_rate": 48000,
+          "channels": 2,
+          "seconds": 6,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 10.58156,
+            "warm_hit": 0.042199,
+            "new_entry": 11.34935
+          },
+          "median_warm_savings_ms": 10.245022,
+          "median_new_entry_overhead_ms": 0.971838
+        },
+        {
+          "sample_rate": 48000,
+          "channels": 2,
+          "seconds": 10,
+          "samples": 32,
+          "identical_tensors": 96,
+          "median_ms": {
+            "baseline": 27.653026,
+            "warm_hit": 0.073514,
+            "new_entry": 24.571959
+          },
+          "median_warm_savings_ms": 25.433507,
+          "median_new_entry_overhead_ms": -2.422829
+        }
+      ]
+    }
+  ]
+}
