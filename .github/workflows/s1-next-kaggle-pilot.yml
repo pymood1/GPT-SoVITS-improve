@@ -71,7 +71,7 @@ jobs:
           assert path.is_file() and 0<path.stat().st_size<20_000_000
           r=json.loads(path.read_text())
           assert r["code_sha"]==req["expected_result_sha"] and r["status"]=="completed"
-          if req["profile"] in ("public-ko-v47-listen-audit-recover","public-ko-v48-local-pitch-recover"):
+          if req["profile"] in ("public-ko-v47-listen-audit-recover","public-ko-v48-local-pitch-recover","public-ko-v49-guarded-pitch-recover"):
               assert r["audio_count"]==32 and r["training_performed"] is False and r["source_run"]==45834021558
           shutil.copyfile(path,sys.argv[2])
           PY
@@ -81,14 +81,37 @@ jobs:
           r=json.loads(Path(sys.argv[1]).read_text())
           req=json.loads(Path("tools/s1_next_pilot_request.json").read_text())
           assert r["code_sha"]==req["expected_result_sha"] and r["status"]=="completed"
-          if req["profile"] in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover","public-ko-v39-seoul-feasibility-recover","public-ko-v45-seoul-polarity-recover","public-ko-v47-listen-audit-recover","public-ko-v48-local-pitch-recover"):
+          if req["profile"] in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover","public-ko-v39-seoul-feasibility-recover","public-ko-v45-seoul-polarity-recover","public-ko-v47-listen-audit-recover","public-ko-v48-local-pitch-recover","public-ko-v49-guarded-pitch-recover"):
               Path(sys.argv[1]).unlink()
           else:
               print("S1_NEXT_RESULT_BEGIN")
               print(json.dumps(r,indent=2))
               print("S1_NEXT_RESULT_END")
           PY
-          if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v48-local-pitch-recover")'; then
+          if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v49-guarded-pitch-recover")'; then
+            python -m pip install --disable-pip-version-check numpy scipy
+            export OPENBLAS_NUM_THREADS=1
+            python -m unittest discover -s tests -p 'test_s1_pitch_*.py'
+            private=$(mktemp -d "$RUNNER_TEMP/v49-audio.XXXX")
+            trap 'rm -rf "$private"' EXIT
+            KAGGLEHUB_CACHE="$private/cache" timeout 180 python - "$KERNEL" "$private" <<'PY'
+          import sys, shutil
+          from pathlib import Path
+          import kagglehub
+          from tools.s1_v49_guarded_pitch import ARMS
+          root=Path(sys.argv[2])
+          for name in ARMS.values():
+              try:
+                  local=Path(kagglehub.notebook_output_download(sys.argv[1]+"/versions/1",path="listen/"+name))
+                  assert local.is_file() and 0<local.stat().st_size<2_100_000
+                  shutil.copyfile(local,root/name)
+              except Exception as e:
+                  raise SystemExit("V49 pair recovery failed: "+type(e).__name__) from None
+          PY
+            timeout 120 python -m tools.s1_v49_guarded_pitch "$private" > "$private/v49-guarded-pitch.json"
+            mv "$private/v49-guarded-pitch.json" "$RUNNER_TEMP/observe/"
+            cat "$RUNNER_TEMP/observe/v49-guarded-pitch.json"
+          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v48-local-pitch-recover")'; then
             python -m pip install --disable-pip-version-check 'librosa==0.11.0'
             private=$(mktemp -d "$RUNNER_TEMP/v48-audio.XXXX")
             trap 'rm -rf "$private"' EXIT
@@ -312,6 +335,7 @@ jobs:
             ${{ runner.temp }}/observe/v45-polarity.json
             ${{ runner.temp }}/observe/v47-listen-audit.json
             ${{ runner.temp }}/observe/v48-local-pitch.json
+            ${{ runner.temp }}/observe/v49-guarded-pitch.json
           if-no-files-found: ignore
           retention-days: 14
   pilot:

@@ -45,7 +45,7 @@ def validate(req,parent):
     if profile=="public-fleurs-ko-observe":
         if set(req)!=common or not match(KERNEL,source):raise ValueError("Invalid observation")
         return True,False
-    if profile in ("public-ko-v47-listen-audit-recover","public-ko-v48-local-pitch-recover"):
+    if profile in ("public-ko-v47-listen-audit-recover","public-ko-v48-local-pitch-recover","public-ko-v49-guarded-pitch-recover"):
         if set(req)!=common|{"expected_result_sha"} or source!="pymood1/gpt-sovits-s1-next-45840975381" or req.get("expected_result_sha")!="44b7d4787507da12b710c5d088d0299c2487ce32":
             raise ValueError("Invalid pinned matched listening audit")
         return True,True
