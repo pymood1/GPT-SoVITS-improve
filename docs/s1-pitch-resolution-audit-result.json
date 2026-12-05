@@ -1,0 +1,108 @@
+{
+  "conditions": [
+    {
+      "attempted": 3,
+      "detected": 0,
+      "input_depth_st": 0.75,
+      "measured_median_st": -0.386,
+      "plateau_ms": 30,
+      "supported": 3
+    },
+    {
+      "attempted": 3,
+      "detected": 3,
+      "input_depth_st": 0.75,
+      "measured_median_st": -0.639,
+      "plateau_ms": 60,
+      "supported": 3
+    },
+    {
+      "attempted": 3,
+      "detected": 3,
+      "input_depth_st": 0.75,
+      "measured_median_st": -0.764,
+      "plateau_ms": 120,
+      "supported": 3
+    },
+    {
+      "attempted": 3,
+      "detected": 3,
+      "input_depth_st": 0.75,
+      "measured_median_st": -0.764,
+      "plateau_ms": 240,
+      "supported": 3
+    },
+    {
+      "attempted": 3,
+      "detected": 1,
+      "input_depth_st": 1.5,
+      "measured_median_st": -0.386,
+      "plateau_ms": 30,
+      "supported": 3
+    },
+    {
+      "attempted": 3,
+      "detected": 3,
+      "input_depth_st": 1.5,
+      "measured_median_st": -1.436,
+      "plateau_ms": 60,
+      "supported": 3
+    },
+    {
+      "attempted": 3,
+      "detected": 3,
+      "input_depth_st": 1.5,
+      "measured_median_st": -1.496,
+      "plateau_ms": 120,
+      "supported": 3
+    },
+    {
+      "attempted": 3,
+      "detected": 3,
+      "input_depth_st": 1.5,
+      "measured_median_st": -1.496,
+      "plateau_ms": 240,
+      "supported": 3
+    },
+    {
+      "attempted": 3,
+      "detected": 3,
+      "input_depth_st": 3,
+      "measured_median_st": -1.314,
+      "plateau_ms": 30,
+      "supported": 3
+    },
+    {
+      "attempted": 3,
+      "detected": 3,
+      "input_depth_st": 3,
+      "measured_median_st": -2.872,
+      "plateau_ms": 60,
+      "supported": 3
+    },
+    {
+      "attempted": 3,
+      "detected": 3,
+      "input_depth_st": 3,
+      "measured_median_st": -2.982,
+      "plateau_ms": 120,
+      "supported": 3
+    },
+    {
+      "attempted": 3,
+      "detected": 3,
+      "input_depth_st": 3,
+      "measured_median_st": -2.982,
+      "plateau_ms": 240,
+      "supported": 3
+    }
+  ],
+  "control": {
+    "attempted": 3,
+    "false_deltas": 0,
+    "supported": 3
+  },
+  "plateau_excludes_ramp_ms": 12,
+  "synthetic_only": true,
+  "threshold_semitones": 0.5
+}
