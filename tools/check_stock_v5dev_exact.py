@@ -21,6 +21,8 @@ def main():
     parser.add_argument("--ref", required=True, type=Path)
     parser.add_argument("--prompt", required=True, help="Text spoken in --ref")
     parser.add_argument("--text", required=True, help="Korean target line")
+    parser.add_argument("--profile-stages", action="store_true",
+                        help="Separate synchronized stock diagnostic; not throughput")
     args = parser.parse_args()
     path = args.ref.resolve(strict=True)
     if not args.prompt.strip() or not args.text.strip():
@@ -74,7 +76,37 @@ def main():
             return Render(pcm.tobytes(order="C"), elapsed, after - before)
 
         try:
-            report = benchmark(render)
+            if args.profile_stages:
+                if __package__:
+                    from .stock_v5dev_stages import capture_stages, summarize_stages
+                else:
+                    from stock_v5dev_stages import capture_stages, summarize_stages
+
+                # Prime stock caches and library state before collecting profiles.
+                render(47, False)
+                rows = []
+                for index, seed in enumerate((47, 312, 2026)):
+                    def profiled():
+                        with capture_stages(engine, lambda: torch.cuda.synchronize(device)) as stages:
+                            sample = render(seed, False)
+                        return sample, summarize_stages(stages, sample.seconds * 1e3)
+
+                    if index % 2:
+                        measured, row = profiled()
+                        control = render(seed, False)
+                    else:
+                        control = render(seed, False)
+                        measured, row = profiled()
+                    if measured.hits or control.hits:
+                        raise ValueError("Stock stage profiling unexpectedly hit the added cache")
+                    if measured.pcm != control.pcm:
+                        raise ValueError("Stage profiling changed PCM; measurements rejected")
+                    row.update(seed=seed, control_wall_ms=control.seconds * 1e3)
+                    rows.append(row)
+                report = {"mode": "stock_synchronized_attribution", "pcm_equal": True,
+                          "profile": rows}
+            else:
+                report = benchmark(render)
         except (InvalidBenchmark, ValueError) as error:
             parser.exit(2, str(error) + "\n")
         report["cuda_device"] = torch.cuda.get_device_name(device)
