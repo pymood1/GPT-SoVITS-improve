@@ -1,6 +1,6 @@
 {
-  "code_sha": "8ed2b4cb977260ffbab578fa3b31a20e049361d5",
-  "profile": "public-ko-v51-neutral-pitch-recover",
+  "code_sha": "1d60350e2f4f01d2314a9016f70312e4849f2c22",
+  "profile": "public-ko-v52-voiced-neutral-recover",
   "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
   "expected_result_sha": "8edca921ad16e76c9786bcc1c43ad140a06534a2"
 }
