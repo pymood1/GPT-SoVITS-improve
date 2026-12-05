@@ -31,6 +31,7 @@ from AR.models.t2s_lightning_module import Text2SemanticLightningModule
 from BigVGAN.bigvgan import BigVGAN
 from feature_extractor.cnhubert import CNHubert
 from module.mel_processing import mel_spectrogram_torch, spectrogram_torch
+from module.exact_ref_mel_cache import ExactRefMelCache, exact_context
 from module.models import SynthesizerTrn, SynthesizerTrnV3, Generator
 from module.models_v5 import synthesize_v5_mel, V5_VERSIONS
 from peft import LoraConfig, get_peft_model
@@ -564,6 +565,7 @@ class TTS:
 
     def _reset_prompt_cache(self):
         """Clear every cached reference/text feature tied to the active S2/frontend."""
+        self._exact_ref_mel = None
         self.prompt_cache = {
             "ref_audio_path": None,
             "prompt_semantic": None,
@@ -966,6 +968,7 @@ class TTS:
         raw_audio, raw_sr = torchaudio.load(ref_audio_path)
         raw_audio = raw_audio.to(self.configs.device).float()
         if cache_raw:
+            self._exact_ref_mel = None
             self.prompt_cache["raw_audio"] = raw_audio
             self.prompt_cache["raw_sr"] = raw_sr
 
@@ -1966,6 +1969,31 @@ class TTS:
 
         return sr, audio
 
+    def _reference_mel(self):
+        raw = self.prompt_cache["raw_audio"]
+        source_rate = self.prompt_cache["raw_sr"]
+
+        def compute():
+            ref_audio = raw.to(self.configs.device).float()
+            if ref_audio.shape[0] == 2:
+                ref_audio = ref_audio.mean(0).unsqueeze(0)
+            target_rate = 24000 if self.configs.version == "v3" else 32000
+            if source_rate != target_rate:
+                ref_audio = resample(ref_audio, source_rate, target_rate, self.configs.device)
+            mel = mel_fn(ref_audio) if self.configs.version == "v3" else mel_fn_v4(ref_audio)
+            return norm_spec(mel)
+
+        if not (self.configs.version == "v5dev" and self.precision == torch.float32
+                and os.environ.get("GSV_EXACT_REF_MEL_CACHE") == "1"):
+            return compute()
+        context = exact_context(torch, self.configs.device)
+        if context is None:
+            return compute()
+        cache = getattr(self, "_exact_ref_mel", None)
+        if cache is None:
+            cache = self._exact_ref_mel = ExactRefMelCache()
+        return cache.get(raw, (source_rate, self.configs.version, context), compute)
+
     def using_vocoder_synthesis(
         self, semantic_tokens: torch.Tensor, phones: torch.Tensor, speed: float = 1.0,
         sample_steps: int = None, cfg_rate: float = None
@@ -1980,19 +2008,7 @@ class TTS:
         refer_audio_spec = raw_entry.to(dtype=self.precision, device=self.configs.device)
 
         fea_ref, ge = self.vits_model.decode_encp(prompt_semantic_tokens, prompt_phones, refer_audio_spec)
-        ref_audio: torch.Tensor = self.prompt_cache["raw_audio"]
-        ref_sr = self.prompt_cache["raw_sr"]
-        ref_audio = ref_audio.to(self.configs.device).float()
-        if ref_audio.shape[0] == 2:
-            ref_audio = ref_audio.mean(0).unsqueeze(0)
-
-        # tgt_sr = self.vocoder_configs["sr"]
-        tgt_sr = 24000 if self.configs.version == "v3" else 32000
-        if ref_sr != tgt_sr:
-            ref_audio = resample(ref_audio, ref_sr, tgt_sr, self.configs.device)
-
-        mel2 = mel_fn(ref_audio) if self.configs.version == "v3" else mel_fn_v4(ref_audio)
-        mel2 = norm_spec(mel2)
+        mel2 = self._reference_mel()
         if self.configs.version in V5_VERSIONS:
             fea_todo, _ = self.vits_model.decode_encp(semantic_tokens, phones, refer_audio_spec, ge, speed)
             mel = synthesize_v5_mel(
@@ -2069,19 +2085,7 @@ class TTS:
         refer_audio_spec = raw_entry.to(dtype=self.precision, device=self.configs.device)
 
         fea_ref, ge = self.vits_model.decode_encp(prompt_semantic_tokens, prompt_phones, refer_audio_spec)
-        ref_audio: torch.Tensor = self.prompt_cache["raw_audio"]
-        ref_sr = self.prompt_cache["raw_sr"]
-        ref_audio = ref_audio.to(self.configs.device).float()
-        if ref_audio.shape[0] == 2:
-            ref_audio = ref_audio.mean(0).unsqueeze(0)
-
-        # tgt_sr = self.vocoder_configs["sr"]
-        tgt_sr = 24000 if self.configs.version == "v3" else 32000
-        if ref_sr != tgt_sr:
-            ref_audio = resample(ref_audio, ref_sr, tgt_sr, self.configs.device)
-
-        mel2 = mel_fn(ref_audio) if self.configs.version == "v3" else mel_fn_v4(ref_audio)
-        mel2 = norm_spec(mel2)
+        mel2 = self._reference_mel()
         T_min = min(mel2.shape[2], fea_ref.shape[2])
         mel2 = mel2[:, :, :T_min]
         fea_ref = fea_ref[:, :, :T_min]
