@@ -1,0 +1,16 @@
+# Exact v5dev follow-up: where to spend the next GPU run
+
+Source audit: `8038df2f4b9b8651177780fd7680dd9a4a9d6de3`. This is a measurement plan, not a runtime change.
+
+- Warm same-reference requests already reuse prompt semantic tokens, reference spectrum and the reference text frontend. Re-running target frontend is necessary when chat text changes; a cache of generated speech or S1 KV across different target prompts is not the same optimization. Cross-request hit rates for repeated target text are unmeasured.
+- The current performance branch only caches `TTS._reference_mel`. Serial v5dev still runs a separate `decode_encp` for the reference on **each** synthesized text segment. It returns both `fea_ref` and speaker condition `ge`; both feed the unchanged synthesis. Source audit identifies this as the next candidate to *measure*, not a demonstrated hot spot. Check exact feature tensor equality, eval mode and RNG state before/after that reference-only computation. Any eventual cache must be bound to the actual reference semantic tensor, reference phones (including in-place replacement), reference spectrum, model identity/version/device/precision and math execution context. Test reference swaps and model reloads before enabling it.
+- The 32-step CFM has fixed reference information alongside varying target/noise/time, and its later chunks reuse generated tails. Do not reuse iteration-dependent tensors just because the reference repeats, or change steps, sampler, CFG, dtype, batching or RNG in an exact path.
+- Time reference encoder, target encoder, CFM, vocoder, PCM postprocess and request teardown separately before changing any of them. On CUDA, collect stream timing or use boundary synchronizations in an isolated profiling arm; do not call unsynchronized wall-clock submission time GPU execution time. Pair the unchanged baseline and candidate with one fixed seed per pair, unchanged stock repeated baselines and exact native PCM. Keep a separate production-path wall-clock run for actual latency and memory snapshots. Promote nothing based on the isolated timings alone.
+
+## Measured on cloud CPU
+
+`TTS.run` calls `self.empty_cache()` in a finally block. The non-streaming API reads the first result, packs it and closes its generator before releasing the request lock; the V50 engine benchmark exhausts the generator and includes teardown too, but excludes HTTP and WAV packing. Native cleanup runs both `gc.collect()` and a device allocator cleanup when applicable.
+
+Two isolated CPython 3.12 runs executed the extracted, unchanged native CPU cleanup function at fake PCM generator close, 40 paired closes per live heap size. Paired median overhead was 1.06–1.08 ms with no extra objects, 1.54–1.55 ms with 10k live lists, and 3.25–3.38 ms with 50k. This fixture has no loaded model or CUDA and no real PCM generation. The data does not justify removing cleanup: test the real post-yield path if it seems material, and require bounded long-run host RSS and GPU allocated/reserved memory plus reference/model changes and failure recovery. Until then cleanup remains unchanged.
+
+Reproduce: `python tools/bench_stock_v5dev_cleanup_cpu.py GPT_SoVITS/TTS_infer_pack/TTS.py`. [CPU data](stock-v5dev-cleanup-cpu.json).

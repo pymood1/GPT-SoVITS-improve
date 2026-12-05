@@ -1,0 +1,59 @@
+{
+  "source_commit": "8038df2f4b9b8651177780fd7680dd9a4a9d6de3",
+  "replicates": [
+    {
+      "python": "3.12.16",
+      "scoped_to": "native forced collection on CPU; no torch model or CUDA",
+      "cases": [
+        {
+          "additional_live_objects": 0,
+          "pairs": 40,
+          "forced_median_ms": 1.0770275,
+          "noop_median_ms": 0.0009395,
+          "paired_median_ms": 1.0761254999999998
+        },
+        {
+          "additional_live_objects": 10000,
+          "pairs": 40,
+          "forced_median_ms": 1.5391465,
+          "noop_median_ms": 0.0008705,
+          "paired_median_ms": 1.5380625
+        },
+        {
+          "additional_live_objects": 50000,
+          "pairs": 40,
+          "forced_median_ms": 3.3795374999999996,
+          "noop_median_ms": 0.0009465000000000001,
+          "paired_median_ms": 3.37832
+        }
+      ]
+    },
+    {
+      "python": "3.12.16",
+      "scoped_to": "native forced collection on CPU; no torch model or CUDA",
+      "cases": [
+        {
+          "additional_live_objects": 0,
+          "pairs": 40,
+          "forced_median_ms": 1.0646345,
+          "noop_median_ms": 0.000892,
+          "paired_median_ms": 1.063224
+        },
+        {
+          "additional_live_objects": 10000,
+          "pairs": 40,
+          "forced_median_ms": 1.5541505,
+          "noop_median_ms": 0.0010285,
+          "paired_median_ms": 1.5528255
+        },
+        {
+          "additional_live_objects": 50000,
+          "pairs": 40,
+          "forced_median_ms": 3.2527929999999996,
+          "noop_median_ms": 0.0009415000000000001,
+          "paired_median_ms": 3.2518035
+        }
+      ]
+    }
+  ]
+}
