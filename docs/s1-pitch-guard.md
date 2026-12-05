@@ -21,3 +21,22 @@ Next: calibrate on held-out natural speech, require independently supported
 local alignment, deduplicate matched frames before summarizing, and report
 coverage/abstentions alongside results. Do not present a pitch difference
 as a human naturalness judgment.
+
+## Matched windows
+
+`tools.s1_pitch_pair.summarize_pair` is a separate pairing stage, not used
+by the old V48 run. Feed it guarded frame results from both signals and
+forward DTW path entries (candidate index, control index, normalized
+distance). Pass non-overlapping candidate index windows. Each center is
+used once, including at adjacent window boundaries. These overlapping
+frames still are not statistically independent observations.
+
+The stage reports unique alignment and joint voicing coverage, and
+withholds pitch deltas if either falls below 80% of requested centers
+or fewer than five are available. Above the alignment gate an ambiguous
+frame blocks scoring, rather than being silently dropped. Cost and
+coverage limits are provisional, not speech-calibrated; a supported
+result is a descriptive pitch comparison, not a naturalness claim.
+
+Run both suites with
+`python -m unittest discover -s tests -p 'test_s1_pitch_*.py' -v`.
