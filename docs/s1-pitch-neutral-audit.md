@@ -17,3 +17,15 @@ Abstentions are not successes or errors, and reason counts can overlap.
 Windows from one clip are not independent; small per-run counts cannot
 establish generalization. This script does not establish detection
 sensitivity or human naturalness and exports aggregate JSON only.
+
+## Optional source-voiced windows
+
+Add `--policy source-voiced` for the alternate, explicitly conditional
+analysis. Locate the nearest non-overlapping set of windows within ±250 ms
+of each original center using only the unmodified source. This pre-check
+requires at least 80% confident voiced frames in each sub-window and no
+octave ambiguity. It does not consult the transformed arms, modify the
+downstream gates, or assign an output if no eligible window exists.
+Compare coverage on all planned windows, including preselection rejects.
+The source-voiced and fixed analyses target different sets of times; do
+not describe better conditional coverage as general accuracy or recall.

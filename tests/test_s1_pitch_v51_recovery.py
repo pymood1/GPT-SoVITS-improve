@@ -19,6 +19,13 @@ class V51SelectionTests(unittest.TestCase):
         self.assertEqual(first_targets(fixture()),
                          [("target-1.wav", "f"*64), ("target-2.wav", "f"*64)])
 
+    def test_comparison_uses_second_utterance_and_rejects_content_repeat(self):
+        data = fixture()
+        self.assertEqual(first_targets(data, 1), [("other-1.wav", "a"*64), ("other-2.wav", "a"*64)])
+        data["pairs"][1]["targets"][1]["pcm_sha256"] = "f"*64
+        with self.assertRaises(ValueError):
+            first_targets(data, 1)
+
     def test_reject_wrong_license(self):
         data = dict(fixture(), license="unspecified")
         with self.assertRaises(ValueError):

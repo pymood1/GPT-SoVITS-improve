@@ -45,7 +45,7 @@ def validate(req,parent):
     if profile=="public-fleurs-ko-observe":
         if set(req)!=common or not match(KERNEL,source):raise ValueError("Invalid observation")
         return True,False
-    if profile=="public-ko-v51-neutral-pitch-recover":
+    if profile in ("public-ko-v51-neutral-pitch-recover","public-ko-v52-voiced-neutral-recover"):
         if set(req)!=common|{"expected_result_sha"} or source!="pymood1/gpt-sovits-s1-next-45952006429" or req.get("expected_result_sha")!="8edca921ad16e76c9786bcc1c43ad140a06534a2":
             raise ValueError("Invalid pinned neutral pitch recovery")
         return True,True

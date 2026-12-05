@@ -2,6 +2,7 @@
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 from scipy.io import wavfile
@@ -38,6 +39,30 @@ class NeutralAuditTests(unittest.TestCase):
                 self.assertEqual(report["attempted"], 3)
                 self.assertEqual(report["supported"], 3)
                 self.assertEqual(report["false_delta_windows"], 0)
+
+    def test_source_selection_skips_weak_original_window_without_relaxing_cutoff(self):
+        states = ["unvoiced"] * 160
+        states[102:128] = ["voiced"] * 26
+        picked = list(a._select_voiced([90, 140], states))
+        self.assertEqual(picked[0], a._trio(114))
+        self.assertIsNone(picked[1])
+
+    def test_source_selection_does_not_accept_octave_ambiguity(self):
+        states = ["unvoiced"] * 170
+        states[102:128] = ["voiced"] * 26
+        states[114] = "octave_ambiguous"
+        self.assertIsNone(list(a._select_voiced([90], states))[0])
+
+    def test_preselection_rejects_remain_in_denominator(self):
+        from test_s1_pitch_wav import sample
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d)/"clip.wav"
+            wavfile.write(path, 48000, sample())
+            with patch.object(a, "_source_voiced_windows", return_value=iter([None]*3)):
+                result = a.audit([path], policy="source-voiced")
+        self.assertEqual(result["preselection_rejects"], 3)
+        self.assertEqual(result["windows_per_clip"], 3)
+        self.assertTrue(all(arm["attempted"] == 0 for arm in result["arms"].values()))
 
     def test_reject_duplicate_clip(self):
         with tempfile.TemporaryDirectory() as d:
