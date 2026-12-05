@@ -40,3 +40,23 @@ result is a descriptive pitch comparison, not a naturalness claim.
 
 Run both suites with
 `python -m unittest discover -s tests -p 'test_s1_pitch_*.py' -v`.
+
+## WAV entry point
+
+From the repository root, with NumPy and SciPy installed:
+
+```sh
+python -m tools.s1_pitch_wav candidate.wav control.wav --before 1.98 2.05 --dip 2.09 2.14 --after 2.14 2.19
+```
+
+Use only matched clips whose prompt, reference, and intended conditions are
+known. The tool does not verify their provenance. Inputs must be native
+48 kHz mono PCM16, 1–15 seconds. Window bounds are on the candidate's
+10 ms grid and ends are exclusive. The output contains only numeric
+summaries, statuses and counts, not audio or filenames.
+
+The portable cepstral features and penalized time alignment are not
+numerically equivalent to V48's librosa pipeline. The small warp penalty
+reduces alignment collapse around a register change; raw feature cost and
+coverage still gate evidence separately. Both the penalty and reliability
+thresholds need calibration on held-out speech before any quality claim.
