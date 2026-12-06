@@ -1,0 +1,49 @@
+{
+  "source": "TeamUNIVA/ko_asr_benchmarks",
+  "revision": "987cedce3de1a73ce286789483fa3fb7778e0164",
+  "sha256": "ff79b810e6225bb97b8f159b89e85f6160013a1e20a626fd41cc2e804fdb3b23",
+  "scope": "Text-only reference drift on real Korean recordings; not ASR accuracy",
+  "speaker_control": false,
+  "strata": {
+    "all": {
+      "rows": 564,
+      "tn_chars": 11262,
+      "original_differs": 10,
+      "itn_differs": 24,
+      "orig_edits": 11,
+      "itn_edits": 48,
+      "orig_vs_tn_cer_pct": 0.0977,
+      "itn_vs_tn_cer_pct": 0.4262
+    },
+    "3_to_under_8s": {
+      "rows": 453,
+      "tn_chars": 9895,
+      "original_differs": 10,
+      "itn_differs": 19,
+      "orig_edits": 11,
+      "itn_edits": 40,
+      "orig_vs_tn_cer_pct": 0.1112,
+      "itn_vs_tn_cer_pct": 0.4042
+    },
+    "under_3s": {
+      "rows": 86,
+      "tn_chars": 546,
+      "original_differs": 0,
+      "itn_differs": 3,
+      "orig_edits": 0,
+      "itn_edits": 5,
+      "orig_vs_tn_cer_pct": 0,
+      "itn_vs_tn_cer_pct": 0.9158
+    },
+    "8_to_18s": {
+      "rows": 25,
+      "tn_chars": 821,
+      "original_differs": 0,
+      "itn_differs": 2,
+      "orig_edits": 0,
+      "itn_edits": 3,
+      "orig_vs_tn_cer_pct": 0,
+      "itn_vs_tn_cer_pct": 0.3654
+    }
+  }
+}

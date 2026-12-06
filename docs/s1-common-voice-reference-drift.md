@@ -1,0 +1,9 @@
+# Korean human control for CER reference checks
+
+The [TeamUNIVA authors' pinned Korean ASR benchmark](https://huggingface.co/datasets/TeamUNIVA/ko_asr_benchmarks/tree/987cedce3de1a73ce286789483fa3fb7778e0164) includes human-reviewed spoken (`text_tn`) and written (`text_itn`) transcriptions of the same Common Voice clips. The source [Mozilla Common Voice documentation](https://common-voice.github.io/common-voice-docs/en/datasets/) specifies CC0 for language releases and prohibits attempts to determine speaker identity. The mirror omits speaker identifiers; it is **not** a speaker-held-out TTS panel, and should not be used to infer speaker matching or to synthesize voices.
+
+For 564 clips, normalized written references differ from spoken references in 24 clips (48 edits over 11,262 spoken characters, 0.4262% micro CER); original and spoken references differ in 10 clips (0.0977%). Only 25 clips are 8–18 seconds. These numbers change solely by choosing a different reference and are not ASR scores, evidence of better synthesis, or a universal 0.43-point correction. Pronunciation scores should use a preregistered spoken reference convention and report written-verbatim results separately, particularly for numeric cases. To calibrate the two ASRs independently, score both against the same human controls and report both reference conventions without choosing the favorable score.
+
+The [CoreaSpeech benchmark card](https://huggingface.co/datasets/aanonyyy/M6A5P1Q7) prohibits voice identity reconstruction; do not use it for matching synthesized voices to speakers. A larger Korean naturalness panel remains unlocked pending same-speaker records with suitable, verified use terms and provenance.
+
+Reproduce the [aggregate counts](s1-common-voice-reference-drift.json) using `python tools/s1_common_voice_reference_drift.py <parquet> --sha256 ff79b810e6225bb97b8f159b89e85f6160013a1e20a626fd41cc2e804fdb3b23`. No utterance or speaker is exported.
