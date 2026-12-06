@@ -1,0 +1,187 @@
+{
+  "source_commit": "adf16bba6d544fbae5633308355d2c2609c2e660",
+  "source_model_blob": "1b64be011cf95d314a2a38773bf736c5299ffd10",
+  "source_tts_blob": "15efc533a2d86d3d23874d51d7b74e560dedb174",
+  "checkpoint_sha256": "16c11fc588a9229a479316a11fc0f518087e79773f5271666a90b39d50460407",
+  "strict_initial_exit": 1,
+  "strict_initial_failure": "Warm trained feature parity",
+  "strict_initial_shape_known": false,
+  "verified_exact_warm_subsequent": 72,
+  "complete_successful_processes": 4,
+  "full_pcm_verified": false,
+  "recommendation": "Do not enable. Initial mismatch not reproduced or attributed.",
+  "successful_diagnostics": [
+    {
+      "checkpoint_sha256": "16c11fc588a9229a479316a11fc0f518087e79773f5271666a90b39d50460407",
+      "reference_state_entries": {
+        "ref_enc": 18,
+        "quantizer": 4,
+        "enc_p": 235,
+        "bridge": 2,
+        "wns1": 55
+      },
+      "torch": "2.10.0+cpu",
+      "scope": "Official trained S2 reference weights and synthetic prompt inputs; CPU reference features only",
+      "cases": [
+        {
+          "nominal_seconds": 3,
+          "warm_exact_pairs": 6,
+          "reference_direct_cpu_p50_ms": 211.4447765,
+          "reference_cache_cpu_p50_ms": 1.96711
+        },
+        {
+          "nominal_seconds": 6,
+          "warm_exact_pairs": 6,
+          "reference_direct_cpu_p50_ms": 219.34953050000001,
+          "reference_cache_cpu_p50_ms": 1.6222050000000001
+        },
+        {
+          "nominal_seconds": 10,
+          "warm_exact_pairs": 6,
+          "reference_direct_cpu_p50_ms": 285.329008,
+          "reference_cache_cpu_p50_ms": 1.6404
+        }
+      ]
+    },
+    {
+      "checkpoint_sha256": "16c11fc588a9229a479316a11fc0f518087e79773f5271666a90b39d50460407",
+      "reference_state_entries": {
+        "ref_enc": 18,
+        "quantizer": 4,
+        "enc_p": 235,
+        "bridge": 2,
+        "wns1": 55
+      },
+      "torch": "2.10.0+cpu",
+      "scope": "Official trained S2 reference weights and synthetic prompt inputs; CPU reference features only",
+      "cases": [
+        {
+          "nominal_seconds": 3,
+          "warm_exact_pairs": 6,
+          "reference_direct_cpu_p50_ms": 165.69591100000002,
+          "reference_cache_cpu_p50_ms": 1.8205015
+        },
+        {
+          "nominal_seconds": 6,
+          "warm_exact_pairs": 6,
+          "reference_direct_cpu_p50_ms": 181.592162,
+          "reference_cache_cpu_p50_ms": 1.642821
+        },
+        {
+          "nominal_seconds": 10,
+          "warm_exact_pairs": 6,
+          "reference_direct_cpu_p50_ms": 291.21801849999997,
+          "reference_cache_cpu_p50_ms": 1.684371
+        }
+      ]
+    },
+    {
+      "checkpoint_sha256": "16c11fc588a9229a479316a11fc0f518087e79773f5271666a90b39d50460407",
+      "reference_state_entries": {
+        "ref_enc": 18,
+        "quantizer": 4,
+        "enc_p": 235,
+        "bridge": 2,
+        "wns1": 55
+      },
+      "torch": "2.10.0+cpu",
+      "scope": "Official trained S2 reference weights and synthetic prompt inputs; CPU reference features only",
+      "exact_gate": true,
+      "cases": [
+        {
+          "nominal_seconds": 3,
+          "warm_pairs": 6,
+          "cache_exact_pairs": 6,
+          "stock_self_exact_pairs_including_anchor": 6,
+          "changed_prompt_bit_exact": true,
+          "worst_cache_value_delta": 0,
+          "worst_stock_self_value_delta": 0,
+          "max_cache_bit_changes": 0,
+          "max_stock_self_bit_changes": 0,
+          "reference_direct_cpu_p50_ms": 175.418806,
+          "reference_cache_cpu_p50_ms": 1.578396
+        },
+        {
+          "nominal_seconds": 6,
+          "warm_pairs": 6,
+          "cache_exact_pairs": 6,
+          "stock_self_exact_pairs_including_anchor": 6,
+          "changed_prompt_bit_exact": true,
+          "worst_cache_value_delta": 0,
+          "worst_stock_self_value_delta": 0,
+          "max_cache_bit_changes": 0,
+          "max_stock_self_bit_changes": 0,
+          "reference_direct_cpu_p50_ms": 329.414618,
+          "reference_cache_cpu_p50_ms": 1.9572015
+        },
+        {
+          "nominal_seconds": 10,
+          "warm_pairs": 6,
+          "cache_exact_pairs": 6,
+          "stock_self_exact_pairs_including_anchor": 6,
+          "changed_prompt_bit_exact": true,
+          "worst_cache_value_delta": 0,
+          "worst_stock_self_value_delta": 0,
+          "max_cache_bit_changes": 0,
+          "max_stock_self_bit_changes": 0,
+          "reference_direct_cpu_p50_ms": 267.10238649999997,
+          "reference_cache_cpu_p50_ms": 1.713514
+        }
+      ]
+    },
+    {
+      "checkpoint_sha256": "16c11fc588a9229a479316a11fc0f518087e79773f5271666a90b39d50460407",
+      "reference_state_entries": {
+        "ref_enc": 18,
+        "quantizer": 4,
+        "enc_p": 235,
+        "bridge": 2,
+        "wns1": 55
+      },
+      "torch": "2.10.0+cpu",
+      "scope": "Official trained S2 reference weights and synthetic prompt inputs; CPU reference features only",
+      "exact_gate": true,
+      "cases": [
+        {
+          "nominal_seconds": 3,
+          "warm_pairs": 6,
+          "cache_exact_pairs": 6,
+          "stock_self_exact_pairs_including_anchor": 6,
+          "changed_prompt_bit_exact": true,
+          "worst_cache_value_delta": 0,
+          "worst_stock_self_value_delta": 0,
+          "max_cache_bit_changes": 0,
+          "max_stock_self_bit_changes": 0,
+          "reference_direct_cpu_p50_ms": 154.38802900000002,
+          "reference_cache_cpu_p50_ms": 2.1936045
+        },
+        {
+          "nominal_seconds": 6,
+          "warm_pairs": 6,
+          "cache_exact_pairs": 6,
+          "stock_self_exact_pairs_including_anchor": 6,
+          "changed_prompt_bit_exact": true,
+          "worst_cache_value_delta": 0,
+          "worst_stock_self_value_delta": 0,
+          "max_cache_bit_changes": 0,
+          "max_stock_self_bit_changes": 0,
+          "reference_direct_cpu_p50_ms": 186.418128,
+          "reference_cache_cpu_p50_ms": 1.5425875
+        },
+        {
+          "nominal_seconds": 10,
+          "warm_pairs": 6,
+          "cache_exact_pairs": 6,
+          "stock_self_exact_pairs_including_anchor": 6,
+          "changed_prompt_bit_exact": true,
+          "worst_cache_value_delta": 0,
+          "worst_stock_self_value_delta": 0,
+          "max_cache_bit_changes": 0,
+          "max_stock_self_bit_changes": 0,
+          "reference_direct_cpu_p50_ms": 276.7343995,
+          "reference_cache_cpu_p50_ms": 1.6347260000000001
+        }
+      ]
+    }
+  ]
+}

@@ -12,7 +12,7 @@ from torch import nn
 from torch.nn import functional as F
 
 
-def make_native_reference(root):
+def make_native_reference(root, *, model_config=None):
     sys.path.insert(0, str(root / "GPT_SoVITS"))
     from module import commons, modules, attentions
     from module.mrte_model import MRTE
@@ -40,13 +40,17 @@ def make_native_reference(root):
                  ResidualVectorQuantizer=ResidualVectorQuantizer)
     keep = [classes["TextEncoder"], classes["Encoder"], cls]
     exec(compile(ast.Module(body=keep, type_ignores=[]), str(path), "exec"), scope)
-    cfg = json.loads((root / "GPT_SoVITS/configs/s2.json").read_text())
-    if cfg["model"]["semantic_frame_rate"] != "25hz":
+    cfg = model_config or json.loads((root / "GPT_SoVITS/configs/s2.json").read_text())
+    kwargs = dict(cfg["model"])
+    if model_config is None and kwargs["semantic_frame_rate"] != "25hz":
         raise ValueError("Synthetic lengths are specified for 25 Hz semantic tokens")
+    kwargs.update(version="v5dev", semantic_frame_rate="25hz")
+    if model_config is not None:
+        kwargs["n_speakers"] = cfg["data"]["n_speakers"]
     return scope["SynthesizerTrnV3"](
         spec_channels=cfg["data"]["filter_length"] // 2 + 1,
         segment_size=cfg["train"]["segment_size"] // cfg["data"]["hop_length"],
-        version="v5dev", **cfg["model"]
+        **kwargs
     ).eval()
 
 
