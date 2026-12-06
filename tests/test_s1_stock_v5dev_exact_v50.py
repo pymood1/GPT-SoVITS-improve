@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import wave
 
 from tools import kaggle_s1_stock_v5dev_exact_v50 as pilot
@@ -63,6 +64,35 @@ class StockPilotTests(unittest.TestCase):
         pilot.validate_request(req)
         with self.assertRaises(ValueError):
             pilot.validate_request(dict(req, source_kernel="other"))
+
+    def test_notebook_bootstraps_absent_scratch(self):
+        work = self.mount / "kaggle" / "tmp"
+        output = self.mount / "result.json"
+        req = dict(code_sha="b"*40, profile=pilot.PROFILE, source_kernel=pilot.SOURCE_KERNEL)
+
+        def check_run(request, report, private):
+            self.assertEqual(request, req)
+            self.assertEqual(report["stage"], "scratch")
+            self.assertTrue(private.is_dir())
+            self.assertEqual(private.parent, work)
+            self.assertNotEqual(private.parent, output.parent)
+            report.update(status="completed", stage="fixture")
+
+        self.assertFalse(work.exists())
+        with patch.object(pilot, "RESULT", output), patch.object(pilot, "WORK_ROOT", work), \
+                patch.object(pilot, "run", side_effect=check_run) as called:
+            pilot.main(req)
+        called.assert_called_once()
+        self.assertEqual(json.loads(output.read_text())["status"], "completed")
+        self.assertEqual(list(work.iterdir()), [])
+
+    def test_setup_targets_actual_checkout(self):
+        root = self.mount / "tmp" / "unique" / "runtime"
+        work = self.mount / "tmp"
+        with patch.object(pilot, "WORK_ROOT", work):
+            result = pilot.relocate_setup(b'a="/content/GPT-SoVITS"\nb="/content/huggingface"\n', root)
+        self.assertIn(str(root).encode(), result)
+        self.assertIn(str(work / "huggingface").encode(), result)
 
     def test_numeric_result_only(self):
         good = dict(identical_pcm_pairs=6, warmed_requests_with_hits=6,

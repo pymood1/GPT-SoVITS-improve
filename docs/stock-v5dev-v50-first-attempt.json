@@ -1,0 +1,18 @@
+{
+  "pilot_run": 47562957737,
+  "observer_run": 47585544579,
+  "observer_job": 145879616952,
+  "remote_kernel_version": 1,
+  "worker": {
+    "code_sha": "e154bca94d4e229cc2f0aadad2617e836d1b0cd5",
+    "error_type": "FileNotFoundError",
+    "profile": "public-ko-stock-v5dev-exact-v50",
+    "seconds": 0.002,
+    "speed_code_sha": "7074c439a2964c01abe8605eff19d818238015ad",
+    "stage": "request",
+    "status": "failed",
+    "training_performed": false
+  },
+  "inference_measured": false,
+  "diagnosis": "The only filesystem operation before run() can advance request -> source was entering TemporaryDirectory under /kaggle/tmp; parent was not provisioned by the launcher. Bootstrap explicitly and track scratch phase."
+}

@@ -20,6 +20,7 @@ SPEED_SHA = "7074c439a2964c01abe8605eff19d818238015ad"
 REPO_URL = "https://github.com/pymood1/GPT-SoVITS-improve.git"
 TARGET_TEXT = "오늘은 창문을 열고 잠깐 바람을 쐬고 싶어요."
 RESULT = Path("/kaggle/working/s1-next-result.json")
+WORK_ROOT = Path("/kaggle/tmp")
 SHA = re.compile("[0-9a-f]{40}")
 DIGEST = re.compile("[0-9a-f]{64}")
 
@@ -99,7 +100,7 @@ def run(req, report, private):
     report["stage"] = "checkout"
     root = private / "runtime"
     root.mkdir()
-    env = dict(os.environ, HF_HOME="/kaggle/tmp/huggingface", TMPDIR="/kaggle/tmp",
+    env = dict(os.environ, HF_HOME=str(WORK_ROOT / "huggingface"), TMPDIR=str(WORK_ROOT),
                PYTHONUNBUFFERED="1", PYTHONPATH=os.pathsep.join((str(root), str(root / "GPT_SoVITS"))),
                OMP_NUM_THREADS="2", MKL_NUM_THREADS="2", CUDA_VISIBLE_DEVICES="0")
 
@@ -125,7 +126,7 @@ def run(req, report, private):
     setup = root / "tools/colab_fast_setup.py"
     original = setup.read_bytes()
     try:
-        setup.write_bytes(original.replace(b"/content/", b"/kaggle/tmp/"))
+        setup.write_bytes(relocate_setup(original, root))
         quiet([sys.executable, "-u", str(setup)], "setup", 1700)
     finally:
         setup.write_bytes(original)
@@ -173,12 +174,21 @@ assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
     report.update(status="completed", stage="finished", metrics=validate_metrics(metrics))
 
 
+def relocate_setup(original, checkout):
+    # The smoke check also embeds a checkout path, not just a scratch prefix.
+    return original.replace(b'"/content/GPT-SoVITS"', b'"' + os.fsencode(checkout) + b'"').replace(
+        b"/content/", os.fsencode(WORK_ROOT) + b"/")
+
+
 def main(req):
     start = time.monotonic()
     report = dict(status="failed", stage="request", code_sha=req["code_sha"],
                   speed_code_sha=SPEED_SHA, profile=PROFILE, training_performed=False)
     try:
-        with tempfile.TemporaryDirectory(prefix="v50-speed-", dir="/kaggle/tmp") as d:
+        validate_request(req)
+        report["stage"] = "scratch"
+        WORK_ROOT.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(prefix="v50-speed-", dir=WORK_ROOT) as d:
             run(req, report, Path(d))
     except Exception as exc:
         report["error_type"] = type(exc).__name__
