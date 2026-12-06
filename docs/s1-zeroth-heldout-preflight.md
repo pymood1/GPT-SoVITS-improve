@@ -25,3 +25,7 @@ The public test parquet alone retained all ten feasible bundles under the decode
 CPU-only [workflow 47615870299](https://github.com/pymood1/GPT-SoVITS-improve/actions/runs/47615870299) matched all six canonical historical hashes in the pinned source and excluded their speakers, transcripts, and exact decoded audio. Eight bundles remained. This validates the V17 exclusion, not every previous test. The documented V19 test contains four additional speakers and must be checked before counting independent speakers. If this test split no longer supports six fresh speakers, do not reuse them or shrink the threshold after seeing scores; look for an independent licensed Korean corpus, and verify candidate training provenance separately.
 
 [Sanitized PCM cross-check](s1-zeroth-v53-pcm-crosscheck.json).
+
+## V17 and V19 combined overlap
+
+The [CPU-only workflow 47618474571](https://github.com/pymood1/GPT-SoVITS-improve/actions/runs/47618474571) matched 18 of 18 distinct archived PCM digests against the pinned source, excluding six historical test speakers and known text/PCM duplicates. Only four valid bundles remain, less than the six-speaker minimum. Zeroth can still serve as a limited regression set but cannot be the proposed generalization panel by itself. No tuning or upstream training provenance has been certified. [Sanitized counts](s1-zeroth-v53-v19-overlap.json).
