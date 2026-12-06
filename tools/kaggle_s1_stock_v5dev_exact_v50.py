@@ -23,6 +23,8 @@ RESULT = Path("/kaggle/working/s1-next-result.json")
 WORK_ROOT = Path("/kaggle/tmp")
 SHA = re.compile("[0-9a-f]{40}")
 DIGEST = re.compile("[0-9a-f]{64}")
+T4_NAMES = {"Tesla T4", "NVIDIA Tesla T4", "NVIDIA T4"}
+GPU_UUID = re.compile(r"GPU-(?:[0-9a-fA-F]{8}-)(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}")
 
 
 def validate_request(req):
@@ -85,10 +87,23 @@ def validate_metrics(data):
             or any(type(data[k]) not in (int, float) or not math.isfinite(data[k]) for k in
                    ("baseline_median_seconds", "optimized_median_seconds", "paired_median_savings_ms"))
             or min(data["baseline_median_seconds"], data["optimized_median_seconds"]) <= 0
-            or data["cuda_device"] not in ("Tesla T4", "NVIDIA Tesla T4", "NVIDIA T4")
+            or data["cuda_device"] not in T4_NAMES
             or not re.fullmatch(r"[0-9][0-9A-Za-z.+_-]{2,60}", data["torch_version"])):
         raise ValueError("Invalid or unbounded benchmark report")
     return data
+
+
+def select_one_t4(inventory, report):
+    rows = [line.split(",") for line in inventory.splitlines() if line.strip()]
+    names = [fields[0].strip() for fields in rows]
+    report.update(host_gpu_count=len(rows), host_t4_count=sum(n in T4_NAMES for n in names))
+    if not 1 <= len(rows) <= 2 or any(n not in T4_NAMES for n in names):
+        raise ValueError("Expected a homogeneous one- or two-T4 Kaggle host")
+    uuids = [fields[1].strip() for fields in rows if len(fields) == 2]
+    if len(uuids) != len(rows) or len(set(uuids)) != len(rows) or any(
+            not GPU_UUID.fullmatch(uuid) for uuid in uuids):
+        raise ValueError("Invalid host GPU inventory")
+    return uuids[0]
 
 
 def run(req, report, private):
@@ -118,10 +133,9 @@ def run(req, report, private):
     if quiet(["git", "rev-parse", "HEAD"], "rev", 30).read_text().strip() != SPEED_SHA:
         raise ValueError("Speed checkout SHA mismatch")
     report["stage"] = "hardware"
-    gpus = quiet(["nvidia-smi", "--query-gpu=name", "--format=csv,noheader"],
-                 "gpu", 30).read_text().splitlines()
-    if len(gpus) != 1 or gpus[0].strip() not in ("Tesla T4", "NVIDIA Tesla T4", "NVIDIA T4"):
-        raise ValueError("Expected exactly one T4")
+    inventory = quiet(["nvidia-smi", "--query-gpu=name,uuid", "--format=csv,noheader"],
+                      "gpu", 30).read_text()
+    env["CUDA_VISIBLE_DEVICES"] = select_one_t4(inventory, report)
     report["stage"] = "setup"
     setup = root / "tools/colab_fast_setup.py"
     original = setup.read_bytes()
@@ -135,6 +149,13 @@ def run(req, report, private):
     libs += [str(p) for p in (Path("/usr/local/cuda/lib64"), Path("/usr/lib/x86_64-linux-gnu")) if p.is_dir()]
     env["LD_LIBRARY_PATH"] = os.pathsep.join(dict.fromkeys(libs + [
         p for p in env.get("LD_LIBRARY_PATH", "").split(":") if p]))
+    report["stage"] = "hardware_runtime"
+    quiet([sys.executable, "-c",
+           "import torch; assert torch.cuda.device_count() == 1; "
+           "assert torch.cuda.get_device_name(0) in " + repr(sorted(T4_NAMES))],
+          "visible-cuda", 60)
+    report["logical_gpu_count"] = 1
+    report["stage"] = "frontend"
     nltk_home = private / "nltk_data"
     nltk_home.mkdir()
     env["NLTK_DATA"] = str(nltk_home)

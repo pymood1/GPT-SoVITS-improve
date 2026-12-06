@@ -94,6 +94,22 @@ class StockPilotTests(unittest.TestCase):
         self.assertIn(str(root).encode(), result)
         self.assertIn(str(work / "huggingface").encode(), result)
 
+    def test_homogeneous_host_only_exposes_one_t4(self):
+        first = "GPU-01234567-89ab-cdef-0123-456789abcdef"
+        second = "GPU-81234567-89ab-cdef-0123-456789abcdef"
+        report = {}
+        self.assertEqual(pilot.select_one_t4(f"Tesla T4, {first}", report), first)
+        self.assertEqual(report, {"host_gpu_count": 1, "host_t4_count": 1})
+        pair = f"Tesla T4, {first}\nNVIDIA T4, {second}\n"
+        self.assertEqual(pilot.select_one_t4(pair, report), first)
+        self.assertEqual(report, {"host_gpu_count": 2, "host_t4_count": 2})
+        self.assertNotIn(first, str(report))
+        for fixture in ("", pair.replace("NVIDIA T4", "NVIDIA P100"),
+                        pair.replace(second, first), pair.replace(second, "invalid"),
+                        pair + f"NVIDIA T4, {second}\n"):
+            with self.subTest(fixture=fixture), self.assertRaises(ValueError):
+                pilot.select_one_t4(fixture, {})
+
     def test_numeric_result_only(self):
         good = dict(identical_pcm_pairs=6, warmed_requests_with_hits=6,
                     minimum_optimized_hits=1, baseline_repeat_control=True, baseline_median_seconds=1.,
