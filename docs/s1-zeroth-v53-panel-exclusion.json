@@ -1,0 +1,26 @@
+{
+  "source_revision": "1fe937899f828af822293d05e086200946088bdf",
+  "parquet_sha256": "2f6382b902622ede1bf35e5a167a9b06b0f1b8c896e1947324b8b5180fca7502",
+  "rows": 457,
+  "source_speaker_count": 10,
+  "header_rejections": {},
+  "prior_manifests_checked": 1,
+  "excluded_speaker_count": 2,
+  "speakers_with_candidate_by_role": {
+    "reference": 8,
+    "short_target": 8,
+    "long_target": 8
+  },
+  "complete_candidate_bundles": 8,
+  "simulated_two_more_speakers_excluded": {
+    "combinations": 28,
+    "min": 6,
+    "max": 6
+  },
+  "panel_locked": false,
+  "scope": "header and transcript-dedup preflight only",
+  "history_guard": "V17 ko_guard only",
+  "candidate_training_disjointness_verified": false,
+  "actions_run": 47608653478,
+  "artifact_id": 15970845779
+}

@@ -7,3 +7,9 @@ Read the original 457 headers and transcripts to verify feasibility. All 10 spea
 Before locking: supply verified historical Zeroth test manifests with `--prior-manifest` so previous speakers and text are excluded; inventory the actual baseline/candidate training and prior tuning sources separately. Preserve blocked sets and cross-release canonical waveform checks privately, verify decoded waveforms and clipping/noise on new candidates, require sufficient speaker blocks or abstain (do not loosen rules on score output). In a limited budget, prefer six held-out speakers × two target lengths × three matched seeds per model (72 clips) over more repeats from the same four cases. Run both recognizers with native human controls and a blinded naturalness subset. Real coverage or model-training disjointness cannot be asserted before the manifest check. No audio, text, original IDs, candidate scores or panel lock are published here.
 
 [Aggregate preflight](s1-zeroth-heldout-preflight.json).
+
+## Rechecked against the real V17 history
+
+CPU-only workflow 47608653478 recovered the exact version 1 V17 guard manifest, verified the prior worker identity, and excluded its two test speakers and their known transcripts before re-running the same pinned parquet inventory. **Eight** reference/short/long bundles remained. Across all 28 ways of removing another two speakers, **six** remained each time. Neither this stress check nor the V17 exclusion proves the candidate was unseen by training or by other experiments. The next panel still needs a cross-history check and decoded-audio validation before it can be locked.
+
+[Sanitized V17 exclusion summary](s1-zeroth-v53-panel-exclusion.json).
