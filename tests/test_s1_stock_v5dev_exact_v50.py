@@ -126,6 +126,22 @@ class StockPilotTests(unittest.TestCase):
                 self.assertEqual(pilot.classify_benchmark_failure(logfile), label)
                 self.assertNotIn("private", pilot.classify_benchmark_failure(logfile))
 
+    def test_stock_only_receipt_and_profile(self):
+        pilot.validate_request(dict(code_sha="b"*40, profile=pilot.PROBE_PROFILE,
+                                    source_kernel=pilot.SOURCE_KERNEL))
+        common = dict(stock_only=True, benchmark=False, renders_requested=1)
+        good = dict(common, status="completed", stage="finished",
+                    last_passed_stage="native_pcm_validation", native_sample_count=4800)
+        failed = dict(common, status="failed", stage="model_load",
+                      last_passed_stage="config", failure_kind="file_not_found")
+        self.assertEqual(pilot.validate_probe_receipt(good), good)
+        self.assertEqual(pilot.validate_probe_receipt(failed), failed)
+        for bad in (dict(good, native_sample_count=-1), dict(good, waveform="private"),
+                    dict(good, renders_requested=2), dict(failed, failure_kind="private path"),
+                    dict(good, benchmark=True), dict(failed, stage="finished")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                pilot.validate_probe_receipt(bad)
+
     def test_numeric_result_only(self):
         good = dict(identical_pcm_pairs=6, warmed_requests_with_hits=6,
                     minimum_optimized_hits=1, baseline_repeat_control=True, baseline_median_seconds=1.,

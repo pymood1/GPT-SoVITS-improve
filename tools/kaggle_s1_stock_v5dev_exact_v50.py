@@ -13,6 +13,7 @@ import time
 import wave
 
 PROFILE = "public-ko-stock-v5dev-exact-v50"
+PROBE_PROFILE = "public-ko-stock-v5dev-one-render-probe"
 SOURCE_SLUG = "gpt-sovits-s1-next-45952006429"
 SOURCE_KERNEL = "pymood1/" + SOURCE_SLUG
 SOURCE_SHA = "8edca921ad16e76c9786bcc1c43ad140a06534a2"
@@ -29,7 +30,7 @@ GPU_UUID = re.compile(r"GPU-(?:[0-9a-fA-F]{8}-)(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]
 
 def validate_request(req):
     if (set(req) != {"profile", "source_kernel", "code_sha"}
-            or req["profile"] != PROFILE or req["source_kernel"] != SOURCE_KERNEL
+            or req["profile"] not in (PROFILE, PROBE_PROFILE) or req["source_kernel"] != SOURCE_KERNEL
             or not SHA.fullmatch(req["code_sha"])):
         raise ValueError("Unexpected benchmark request")
 
@@ -152,6 +153,33 @@ def classify_benchmark_failure(log_path):
     return "runtime_error"
 
 
+def validate_probe_receipt(receipt):
+    stage_names = {"startup", "checkpoint_integrity", "runtime_import", "single_visible_t4",
+                   "config", "model_load", "reference_audio", "single_stock_render",
+                   "native_pcm_validation", "finished"}
+    failure_names = {"cuda_out_of_memory", "checkpoint_mismatch", "import_error",
+                     "file_not_found", "lookup_error", "validation_error",
+                     "cuda_runtime_error", "runtime_error"}
+    common = {"status", "stage", "stock_only", "benchmark", "renders_requested"}
+    optional = {"last_passed_stage", "failure_kind", "native_sample_count"}
+    if (not isinstance(receipt, dict) or not common <= receipt.keys()
+            or receipt.keys() - (common | optional)
+            or receipt["stage"] not in stage_names or receipt["stock_only"] is not True
+            or receipt["benchmark"] is not False or type(receipt["renders_requested"]) is not int
+            or receipt["renders_requested"] != 1
+            or ("last_passed_stage" in receipt and receipt["last_passed_stage"] not in stage_names)):
+        raise ValueError("Invalid stock-only diagnostic receipt")
+    if receipt["status"] == "completed":
+        n = receipt.get("native_sample_count")
+        if (receipt["stage"] != "finished" or receipt.get("last_passed_stage") != "native_pcm_validation"
+                or type(n) is not int or not 1 <= n <= 8_640_000 or "failure_kind" in receipt):
+            raise ValueError("Invalid successful stock-only receipt")
+    elif (receipt["status"] != "failed" or receipt["stage"] == "finished"
+          or receipt.get("failure_kind") not in failure_names or "native_sample_count" in receipt):
+        raise ValueError("Invalid failed stock-only receipt")
+    return receipt
+
+
 def run(req, report, private):
     validate_request(req)
     report["stage"] = "source"
@@ -218,6 +246,38 @@ except LookupError:
 assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
 """], "frontend", 180)
     quiet(["git", "diff", "--exit-code", "HEAD", "--"], "runtime-integrity", 45)
+    if req["profile"] == PROBE_PROFILE:
+        report["stage"] = "stock_probe_fetch"
+        probe_path = private / "v50_stock_render_probe.py"
+        # The worker's request pins the diagnostic code, separately from the
+        # already checked-out immutable synthesis runtime. Do not check it out.
+        quiet(["git", "fetch", "--depth", "1", REPO_URL, req["code_sha"]], "probe-fetch", 100)
+        probe_source = quiet(["git", "show", req["code_sha"] + ":tools/v50_stock_render_probe.py"],
+                             "probe-source", 25)
+        probe_path.write_bytes(probe_source.read_bytes())
+        report["stage"] = "stock_probe"
+        log = private / "stock-probe.log"
+        exit_code = 0
+        try:
+            quiet([sys.executable, "-u", str(probe_path), "--root", str(root),
+                   "--ref", str(ref), "--prompt", prompt, "--text", TARGET_TEXT], "stock-probe", 420)
+        except subprocess.CalledProcessError as exc:
+            exit_code = exc.returncode
+        except subprocess.TimeoutExpired:
+            report["probe_failure"] = "stock_probe_timeout"
+            raise
+        report["probe_exit_code"] = exit_code
+        with log.open("rb") as src:
+            src.seek(max(0, src.seek(0, os.SEEK_END) - 32768))
+            output = src.read().decode("utf-8", "replace").splitlines()
+        receipt = validate_probe_receipt(json.loads(output[-1]))
+        if (exit_code, receipt["status"]) not in ((0, "completed"), (2, "failed")):
+            raise ValueError("Stock probe receipt does not match exit status")
+        report["stock_probe"] = receipt
+        if exit_code == 0:
+            report.update(status="completed", stage="finished")
+        return
+
     report["stage"] = "benchmark"
     try:
         log = quiet([sys.executable, "-u", "-m", "tools.check_stock_v5dev_exact",
@@ -242,7 +302,9 @@ def relocate_setup(original, checkout):
 def main(req):
     start = time.monotonic()
     report = dict(status="failed", stage="request", code_sha=req["code_sha"],
-                  speed_code_sha=SPEED_SHA, profile=PROFILE, training_performed=False)
+                  speed_code_sha=SPEED_SHA,
+                  profile=req['profile'] if req.get('profile') in (PROFILE, PROBE_PROFILE) else 'invalid',
+                  training_performed=False)
     try:
         validate_request(req)
         report["stage"] = "scratch"
