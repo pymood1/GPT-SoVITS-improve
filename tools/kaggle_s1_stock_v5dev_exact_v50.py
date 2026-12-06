@@ -15,6 +15,7 @@ import wave
 PROFILE = "public-ko-stock-v5dev-exact-v50"
 PROBE_PROFILE = "public-ko-stock-v5dev-one-render-probe"
 STAGE_PROFILE = "public-ko-stock-v5dev-stage-probe"
+CFG_PROFILE = "public-ko-stock-v5dev-cfg-exact-probe"
 MEDIUM_TEXT = "내일 아침에는 작은 노트를 챙겨 도서관에 들르고 점심을 먹은 뒤에는 강가를 천천히 걸으면서 저녁에 읽을 책을 고르고 싶어요."
 SOURCE_SLUG = "gpt-sovits-s1-next-45952006429"
 SOURCE_KERNEL = "pymood1/" + SOURCE_SLUG
@@ -32,7 +33,7 @@ GPU_UUID = re.compile(r"GPU-(?:[0-9a-fA-F]{8}-)(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]
 
 def validate_request(req):
     if (set(req) != {"profile", "source_kernel", "code_sha"}
-            or req["profile"] not in (PROFILE, PROBE_PROFILE, STAGE_PROFILE) or req["source_kernel"] != SOURCE_KERNEL
+            or req["profile"] not in (PROFILE, PROBE_PROFILE, STAGE_PROFILE, CFG_PROFILE) or req["source_kernel"] != SOURCE_KERNEL
             or not SHA.fullmatch(req["code_sha"])):
         raise ValueError("Unexpected benchmark request")
 
@@ -234,6 +235,47 @@ def validate_stage_receipt(r):
     return r
 
 
+def validate_cfg_receipt(r):
+    core = {"status", "stage", "cfg_only"}
+    valid_stages = {"startup", "checkpoint_integrity", "runtime_import", "single_visible_t4",
+                    "config", "model_load", "reference_audio", "cfg_compare", "finished"}
+    known = {"cuda_out_of_memory", "checkpoint_mismatch", "import_error", "file_not_found",
+             "lookup_error", "validation_error", "cuda_runtime_error", "runtime_error",
+             "stock_repeat_unstable", "cfg_projection_input_mismatch", "cfg_pcm_mismatch",
+             "cfg_rng_or_chunk_mismatch", "cfg_hits_incomplete"}
+    if (not isinstance(r,dict) or not core <= set(r) or r["cfg_only"] is not True
+            or r["stage"] not in valid_stages or r.get("last_passed_stage","startup") not in valid_stages):
+        raise ValueError("Invalid CFG comparison receipt")
+    if r["status"] == "failed":
+        if (r["stage"] == "finished" or r.get("failure_kind") not in known
+                or set(r) - (core | {"failure_kind", "last_passed_stage"})):
+            raise ValueError("Invalid failed CFG comparison receipt")
+        return r
+    if (r["status"] != "completed" or r["stage"] != "finished"
+            or r.get("last_passed_stage") != "cfg_compare"
+            or set(r) != core | {"last_passed_stage","results"}
+            or set(r["results"]) != {"short","medium"}):
+        raise ValueError("Invalid completed CFG comparison receipt")
+    bools = {"audit_exact","stock_repeat_exact"}
+    pairs = {"pcm_exact_pairs","rng_exact_pairs"}
+    hits = {"audit_hits","min_hits","max_hits"}
+    times = {"stock_median_seconds","reuse_median_seconds"}
+    savings = {"paired_savings_ms","min_savings_ms","max_savings_ms"}
+    valid = lambda x, lim: type(x) in (float,int) and math.isfinite(x) and abs(x) <= lim
+    for c in r["results"].values():
+        if (set(c) != bools|pairs|hits|times|savings|{"faster_pairs"}
+                or any(c[k] is not True for k in bools)
+                or any(type(c[k]) is not int or c[k]!=3 for k in pairs)
+                or any(type(c[k]) is not int or not 736<=c[k]<=8*736 or c[k]%736 for k in hits)
+                or c["min_hits"]>c["max_hits"]
+                or any(not valid(c[k],300) or c[k]<=0 for k in times)
+                or any(not valid(c[k],300000) for k in savings)
+                or not c["min_savings_ms"] <= c["paired_savings_ms"] <= c["max_savings_ms"]
+                or type(c["faster_pairs"]) is not int or not 0 <= c["faster_pairs"] <= 3):
+            raise ValueError("Invalid numeric CFG result")
+    return r
+
+
 def prepare_benchmark_entry(root, private):
     # Keep the pinned engine checkout immutable. Adapt only the harness's
     # Path-to-str boundary, already reproduced and fixed in the stock probe.
@@ -312,8 +354,9 @@ except LookupError:
 assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
 """], "frontend", 180)
     quiet(["git", "diff", "--exit-code", "HEAD", "--"], "runtime-integrity", 45)
-    if req["profile"] in (PROBE_PROFILE, STAGE_PROFILE):
+    if req["profile"] in (PROBE_PROFILE, STAGE_PROFILE, CFG_PROFILE):
         stage_mode = req["profile"] == STAGE_PROFILE
+        cfg_mode = req["profile"] == CFG_PROFILE
         report["stage"] = "stock_probe_fetch"
         probe_path = private / "v50_stock_render_probe.py"
         # The worker's request pins the diagnostic code, separately from the
@@ -328,14 +371,19 @@ assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
                 source = quiet(["git", "show", req["code_sha"] + ":tools/" + name], "stage-source", 25)
                 (private / name).write_bytes(source.read_bytes())
             argv_extra = ["--stage-medium", MEDIUM_TEXT]
-        report["stage"] = "stock_stage_profile" if stage_mode else "stock_probe"
+        if cfg_mode:
+            for name in ("v50_cfg_step_reuse_lab.py", "v50_cfg_parity_protocol.py"):
+                source = quiet(["git", "show", req["code_sha"] + ":tools/" + name], "cfg-source", 25)
+                (private / name).write_bytes(source.read_bytes())
+            argv_extra = ["--cfg-medium", MEDIUM_TEXT]
+        report["stage"] = "cfg_compare" if cfg_mode else ("stock_stage_profile" if stage_mode else "stock_probe")
         log = private / "stock-probe.log"
         early = private / "stock-first-failure.json"
         exit_code = 0
         try:
             quiet([sys.executable, "-u", str(probe_path), "--root", str(root),
                    "--ref", str(ref), "--prompt", prompt, "--text", TARGET_TEXT,
-                   "--failure-receipt", str(early)] + argv_extra, "stock-probe", 720 if stage_mode else 420)
+                   "--failure-receipt", str(early)] + argv_extra, "stock-probe", 1100 if cfg_mode else (720 if stage_mode else 420))
         except subprocess.CalledProcessError as exc:
             exit_code = exc.returncode
         except subprocess.TimeoutExpired:
@@ -349,11 +397,12 @@ assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
         with log.open("rb") as src:
             src.seek(max(0, src.seek(0, os.SEEK_END) - 32768))
             output = src.read().decode("utf-8", "replace").splitlines()
-        validator = validate_stage_receipt if stage_mode else validate_probe_receipt
+        validator = validate_cfg_receipt if cfg_mode else (validate_stage_receipt if stage_mode else validate_probe_receipt)
         receipt = validator(json.loads(output[-1]))
         if (exit_code, receipt["status"]) not in ((0, "completed"), (2, "failed")):
             raise ValueError("Stock probe receipt does not match exit status")
-        report["stock_stage_profile" if stage_mode else "stock_probe"] = receipt
+        key = "cfg_comparison" if cfg_mode else ("stock_stage_profile" if stage_mode else "stock_probe")
+        report[key] = receipt
         if exit_code == 0:
             report.update(status="completed", stage="finished")
         return
@@ -386,7 +435,7 @@ def main(req):
     start = time.monotonic()
     report = dict(status="failed", stage="request", code_sha=req["code_sha"],
                   speed_code_sha=SPEED_SHA,
-                  profile=req['profile'] if req.get('profile') in (PROFILE, PROBE_PROFILE, STAGE_PROFILE) else 'invalid',
+                  profile=req['profile'] if req.get('profile') in (PROFILE, PROBE_PROFILE, STAGE_PROFILE, CFG_PROFILE) else 'invalid',
                   training_performed=False)
     try:
         validate_request(req)

@@ -3,7 +3,7 @@ import unittest
 import torch
 from torch import nn
 
-from tools.v50_cfg_step_reuse_lab import bitwise, reuse_cpu_step
+from tools.v50_cfg_step_reuse_lab import _reuse_step, bitwise, reuse_cpu_step, reuse_t4_step
 
 
 class Layer(nn.Module):
@@ -104,6 +104,25 @@ class ReuseTests(unittest.TestCase):
             changed = self.f(1)
             self.assertEqual((c.hits,c.misses),(22,1))
         self.assertTrue(bitwise(changed,self.f(1)))
+
+    @torch.inference_mode()
+    def test_async_audit_flag_reduction_exercised_with_cpu_fixture(self):
+        with _reuse_step(self.net, torch.device("cpu"), "cuda", None) as c:
+            self.f(0)
+            self.f(1)
+            self.assertEqual(c.hits, 23)
+        self.net.change_input = True
+        with self.assertRaisesRegex(ValueError, "CFG projection input audit mismatch"):
+            with _reuse_step(self.net, torch.device("cpu"), "cuda", None):
+                self.f(0)
+                self.f(1)
+        self.assertNotIn("forward", vars(self.net))
+
+    def test_t4_entry_rejects_unverified_device(self):
+        from unittest.mock import patch
+        with patch.object(torch.cuda, "device_count", return_value=0):
+            with self.assertRaises(ValueError):
+                reuse_t4_step(self.net, audit=True)
 
     def test_foreign_hook_rejected(self):
         with self.net.norm_out.linear.register_forward_hook(lambda *_:None):

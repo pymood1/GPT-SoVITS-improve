@@ -46,6 +46,14 @@ def fail_enum(error):
             return "profile_pcm_mismatch"
         if msg.startswith("Unexpected stage call count: "):
             return "stage_count_mismatch"
+        if msg == "CFG projection input audit mismatch":
+            return "cfg_projection_input_mismatch"
+        if msg == "CFG candidate changed native PCM":
+            return "cfg_pcm_mismatch"
+        if msg == "CFG candidate RNG or chunk count mismatch":
+            return "cfg_rng_or_chunk_mismatch"
+        if msg == "CFG hit counts did not cover every chunk":
+            return "cfg_hits_incomplete"
     if isinstance(error, (ValueError, AssertionError)):
         return "validation_error"
     if msg.startswith("CUDA error:"):
@@ -103,7 +111,7 @@ def load_stock_config(config_type, source, destination):
     return cfg
 
 
-def run(probe, root, ref, prompt, text, receipt_path=None, medium=None):
+def run(probe, root, ref, prompt, text, receipt_path=None, medium=None, cfg_medium=None):
     from subprocess import check_output
     if check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip() != PIN:
         raise ValueError("Expected exact pinned runtime checkout")
@@ -149,6 +157,57 @@ def run(probe, root, ref, prompt, text, receipt_path=None, medium=None):
                 streaming_mode=False, cache_dit_mode="off",
             ))
 
+        if cfg_medium is not None:
+            from time import perf_counter
+            from v50_cfg_step_reuse_lab import reuse_t4_step
+            from v50_cfg_parity_protocol import benchmark_cfg, Sample
+
+            cases = {"short": text, "medium": cfg_medium}
+            device = torch.device(engine.configs.device)
+            cfm = engine.vits_model.cfm
+            if (cfm.training or cfm.use_step_embedding or not cfm.use_static_cache
+                    or cfm.cfg_drop_text or cfm.noise_temperature != 0.875):
+                raise ValueError("Unexpected stock v5dev CFG configuration")
+            original = cfm.inference
+
+            def invoke(label, seed, mode):
+                chunks = 0
+
+                def counted(*args, **kwargs):
+                    nonlocal chunks
+                    if len(args) != 4 or args[3] != 32 or kwargs.get("inference_cfg_rate") != 1.30:
+                        raise ValueError("Unexpected CFG step settings")
+                    chunks += 1
+                    return original(*args, **kwargs)
+
+                def native():
+                    out = render_with_primary_failure(lambda: render(seed, cases[label]), probe)
+                    if "failure_kind" in probe.report:
+                        raise RuntimeError("Original stock render threw before recovery")
+                    return out
+
+                torch.cuda.synchronize(device)
+                start = perf_counter()
+                stats = None
+                with patch.object(cfm, "inference", counted):
+                    if mode == "stock":
+                        out = native()
+                    else:
+                        with reuse_t4_step(cfm.estimator, audit=(mode == "audit")) as stats:
+                            out = native()
+                torch.cuda.synchronize(device)
+                elapsed = perf_counter() - start
+                inspect_output(np, out)
+                return Sample(np.asarray(out[0][1]).tobytes(order="C"),
+                              torch.random.get_rng_state().numpy().tobytes(),
+                              torch.cuda.get_rng_state(device).numpy().tobytes(), elapsed, chunks,
+                              stats.hits if stats else 0, stats.matched_steps if stats else 0,
+                              stats.misses if stats else 0)
+
+            compare = probe.step("cfg_compare", lambda: benchmark_cfg(invoke))
+            probe.report.update(status="completed", stage="finished", results=compare)
+            return
+
         if medium is not None:
             import importlib
             from v50_stock_stage_probe import trace_stock
@@ -189,15 +248,19 @@ def main():
     parser.add_argument("--prompt", required=True)
     parser.add_argument("--text", required=True)
     parser.add_argument("--failure-receipt", type=Path)
-    parser.add_argument("--stage-medium", help="Opt-in second fixed target for stock stage profiling")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--stage-medium", help="Opt-in second fixed target for stock stage profiling")
+    modes.add_argument("--cfg-medium", help="Opt-in middle length for the CFG A/B experiment")
     args = parser.parse_args()
     probe = Probe()
     if args.stage_medium is not None:
         probe.report = {"status": "failed", "stage": "startup", "stock_only": True, "profile_only": True}
+    if args.cfg_medium is not None:
+        probe.report = {"status": "failed", "stage": "startup", "cfg_only": True}
     try:
         root = args.root.resolve(strict=True)
         ref = args.ref.resolve(strict=True)
-        if not args.prompt.strip() or not args.text.strip() or (args.stage_medium is not None and not args.stage_medium.strip()):
+        if not args.prompt.strip() or not args.text.strip() or any(x is not None and not x.strip() for x in (args.stage_medium,args.cfg_medium)):
             raise ValueError("Expected nonempty reference and target texts")
         for key in list(os.environ):
             if key.startswith("GSV_DBCACHE"):
@@ -205,7 +268,7 @@ def main():
         os.environ.update(GSV_DBCACHE="off", GSV_EXACT_REF_MEL_CACHE="0")
         # Only emit gate names, allowlisted failure kinds, and a sample count.
         with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
-            run(probe, root, ref, args.prompt, args.text, args.failure_receipt, args.stage_medium)
+            run(probe, root, ref, args.prompt, args.text, args.failure_receipt, args.stage_medium, args.cfg_medium)
     except Exception as exc:
         probe.report.setdefault("failure_kind", fail_enum(exc))
     print(json.dumps(probe.report, allow_nan=False))

@@ -1,8 +1,8 @@
-"""CPU-only research adapter for the frozen stock v5dev DiT estimator.
+"""Research-only adapter for the frozen stock v5dev DiT estimator.
 
 Only original Linear outputs in the same positive→negative CFG step are
-reused. The CPU audit compares the actual pre-projection bits. Not wired into
-TTS or production; caller uses a private, synchronous model instance.
+reused. CPU fixture uses a synchronous bit audit; experimental CUDA audit
+reduces comparison flags at the end. Use a private synchronous engine.
 """
 from contextlib import ExitStack, contextmanager
 from dataclasses import dataclass
@@ -29,29 +29,46 @@ def bitwise(x, y):
             and torch.equal(x.contiguous().view(torch.int32), y.contiguous().view(torch.int32)))
 
 
-@contextmanager
 def reuse_cpu_step(estimator, capture=None):
-    """Context covers a native CFM call; audit callback is optional and test-only."""
+    return _reuse_step(estimator, torch.device("cpu"), "cpu", capture)
+
+
+def reuse_t4_step(estimator, *, audit):
+    if type(audit) is not bool or torch.cuda.device_count() != 1 or torch.cuda.get_device_name(0) not in (
+            "Tesla T4", "NVIDIA T4", "NVIDIA Tesla T4"):
+        raise ValueError("Expected explicitly selected single T4 lab")
+    return _reuse_step(estimator, torch.device("cuda:0"), "cuda" if audit else "none", None)
+
+
+@contextmanager
+def _reuse_step(estimator, device, audit, capture):
+    """Context covers native CFM calls on one private engine and execution stream."""
     if (estimator.training or estimator.d_embed is not None
             or estimator.depth != 22 or "forward" in vars(estimator)):
         raise ValueError("Expected native eval v5dev DiT")
     targets = [b.attn_norm.linear for b in estimator.transformer_blocks] + [estimator.norm_out.linear]
     if (len(targets) != 23 or len({id(m) for m in targets}) != 23
             or any(type(m) is not torch.nn.Linear or "forward" in vars(m)
-                   or m.training or m.weight.device.type != "cpu" or m.weight.dtype != torch.float32
+                   or m.training or m.weight.device != device or m.weight.dtype != torch.float32
                    for m in targets)
             or any(local_hooks(mod) for mod in estimator.modules())
             or module_hooks._global_forward_hooks or module_hooks._global_forward_pre_hooks):
-        raise ValueError("Expected ordinary isolated CPU FP32 Linear modules")
+        raise ValueError("Expected ordinary isolated FP32 Linear modules")
 
     owner = get_ident()
     phase = None
     pending = None
     slots = {}
     stats = Counts()
+    audits = []
+    stream = torch.cuda.current_stream(device) if device.type == "cuda" else None
+    math_context = (torch.get_float32_matmul_precision(), torch.backends.cuda.matmul.allow_tf32)
 
     def active():
-        return get_ident() == owner and torch.is_inference_mode_enabled() and not torch.is_autocast_enabled("cpu")
+        return (get_ident() == owner and torch.is_inference_mode_enabled()
+                and not torch.is_autocast_enabled(device.type)
+                and (torch.get_float32_matmul_precision(), torch.backends.cuda.matmul.allow_tf32) == math_context
+                and (stream is None or torch.cuda.current_stream(device) == stream))
 
     def stamp(m):
         return (id(m.weight), m.weight._version, id(m.bias),
@@ -62,7 +79,7 @@ def reuse_cpu_step(estimator, capture=None):
 
         def linear(inp):
             key_layout = (inp.device, inp.dtype, inp.shape, inp.stride())
-            if (not active() or inp.device.type != "cpu" or inp.dtype != torch.float32
+            if (get_ident() != owner or inp.device != device or inp.dtype != torch.float32
                     or inp.shape != (1, 1024) or phase is None):
                 return original(inp)
             if phase == 0:
@@ -71,13 +88,16 @@ def reuse_cpu_step(estimator, capture=None):
                     # Same layer invoked twice in one forward: no reuse.
                     slots[index] = None
                 else:
-                    slots[index] = (key_layout, inp, out, stamp(layer))
+                    slots[index] = (key_layout, inp if audit != "none" else None, out, stamp(layer))
                 return out
             prior = slots.pop(index, None)
             if (prior is None or prior[0] != key_layout or prior[3] != stamp(layer)
-                    or not bitwise(inp, prior[1])):
+                    or (audit == "cpu" and not bitwise(inp, prior[1]))):
                 stats.misses += 1
                 return original(inp)
+            if audit == "cuda":
+                same = (inp.contiguous().view(torch.int32) == prior[1].contiguous().view(torch.int32)).all()
+                audits.append(same)
             stats.hits += 1
             return prior[2]
         return linear
@@ -96,7 +116,7 @@ def reuse_cpu_step(estimator, capture=None):
                       and kwargs.get("use_grad_ckpt") is False
                       and kwargs.get("dbcache") is None and kwargs.get("static_cache") is not None
                       and kwargs.get("dt_base_bootstrap") is None and kwargs.get("dt_cache") is None
-                      and time is not None and time.device.type == "cpu"
+                      and time is not None and time.device == device
                       and time.dtype == torch.float32 and time.shape == (1,))
         key = (*args, kwargs.get("text0"), kwargs.get("static_cache"))
         paired = (pending is not None and len(key) == len(pending)
@@ -134,6 +154,9 @@ def reuse_cpu_step(estimator, capture=None):
         stack.enter_context(patch.object(estimator, "forward", wrapped))
         try:
             yield stats
+            if audit == "cuda" and (not audits or len(audits) != stats.hits
+                                    or not torch.stack(audits).all().item()):
+                raise ValueError("CFG projection input audit mismatch")
         finally:
             pending = None
             slots.clear()
