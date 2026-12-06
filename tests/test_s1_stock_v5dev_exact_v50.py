@@ -110,6 +110,24 @@ class StockPilotTests(unittest.TestCase):
             with self.subTest(fixture=fixture), self.assertRaises(ValueError):
                 pilot.select_one_t4(fixture, {})
 
+    def test_benchmark_entry_converts_path_only_in_external_copy(self):
+        root = self.mount / "runtime"
+        (root / "tools").mkdir(parents=True)
+        source = root / "tools/check_stock_v5dev_exact.py"
+        private = self.mount / "private"
+        private.mkdir()
+        line = b"        engine = TTS(TTS_Config(cfg))\n"
+        raw = b"before\n" + line + b"after\n"
+        source.write_bytes(raw)
+        entry = pilot.prepare_benchmark_entry(root, private)
+        self.assertEqual(entry.parent, private)
+        self.assertEqual(entry.read_bytes(), raw.replace(b"TTS_Config(cfg)", b"TTS_Config(os.fspath(cfg))"))
+        self.assertEqual(source.read_bytes(), raw)
+        for invalid in (b"", line + line):
+            source.write_bytes(invalid)
+            with self.assertRaises(ValueError):
+                pilot.prepare_benchmark_entry(root, private)
+
     def test_benchmark_failure_safe_taxonomy(self):
         logfile = self.mount / "benchmark.log"
         self.assertEqual(pilot.classify_benchmark_failure(logfile), "benchmark_log_missing")

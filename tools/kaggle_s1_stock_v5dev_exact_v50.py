@@ -180,6 +180,18 @@ def validate_probe_receipt(receipt):
     return receipt
 
 
+def prepare_benchmark_entry(root, private):
+    # Keep the pinned engine checkout immutable. Adapt only the harness's
+    # Path-to-str boundary, already reproduced and fixed in the stock probe.
+    script = (root / "tools/check_stock_v5dev_exact.py").read_bytes()
+    anchor = b"        engine = TTS(TTS_Config(cfg))\n"
+    if script.count(anchor) != 1:
+        raise ValueError("Unexpected pinned benchmark entry point")
+    entry = private / "check_stock_v5dev_exact.py"
+    entry.write_bytes(script.replace(anchor, b"        engine = TTS(TTS_Config(os.fspath(cfg)))\n"))
+    return entry
+
+
 def run(req, report, private):
     validate_request(req)
     report["stage"] = "source"
@@ -284,9 +296,12 @@ assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
             report.update(status="completed", stage="finished")
         return
 
+    report["stage"] = "benchmark_entry"
+    entry = prepare_benchmark_entry(root, private)
+    env["PYTHONPATH"] += os.pathsep + str(root / "tools")
     report["stage"] = "benchmark"
     try:
-        log = quiet([sys.executable, "-u", "-m", "tools.check_stock_v5dev_exact",
+        log = quiet([sys.executable, "-u", str(entry),
                      "--ref", str(ref), "--prompt", prompt, "--text", TARGET_TEXT], "benchmark", 900)
     except subprocess.CalledProcessError as exc:
         report["benchmark_failure"] = classify_benchmark_failure(private / "benchmark.log")
