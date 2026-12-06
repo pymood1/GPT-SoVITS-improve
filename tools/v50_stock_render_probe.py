@@ -1,0 +1,144 @@
+"""Bounded stock-only v5dev GPU smoke. Does not benchmark or enable a cache."""
+import argparse
+from contextlib import redirect_stdout, redirect_stderr
+import json
+import os
+from pathlib import Path
+import shutil
+import sys
+from tempfile import TemporaryDirectory
+
+PIN = "7074c439a2964c01abe8605eff19d818238015ad"
+T4_NAMES = {"Tesla T4", "NVIDIA Tesla T4", "NVIDIA T4"}
+
+
+class Probe:
+    def __init__(self):
+        self.report = {"status": "failed", "stage": "startup", "stock_only": True,
+                       "renders_requested": 1, "benchmark": False}
+
+    def step(self, stage, fn):
+        self.report["stage"] = stage
+        result = fn()
+        self.report["last_passed_stage"] = stage
+        return result
+
+
+def fail_enum(error):
+    msg = str(error)
+    if type(error).__name__ == "OutOfMemoryError" or msg.startswith("CUDA out of memory"):
+        return "cuda_out_of_memory"
+    if msg.startswith("Not the pinned stock checkpoint:"):
+        return "checkpoint_mismatch"
+    if isinstance(error, ImportError):
+        return "import_error"
+    if isinstance(error, FileNotFoundError):
+        return "file_not_found"
+    if isinstance(error, LookupError):
+        return "lookup_error"
+    if isinstance(error, (ValueError, AssertionError)):
+        return "validation_error"
+    if msg.startswith("CUDA error:"):
+        return "cuda_runtime_error"
+    return "runtime_error"
+
+
+def hardware(torch):
+    if torch.cuda.device_count() != 1 or torch.cuda.get_device_name(0) not in T4_NAMES:
+        raise ValueError("Expected one visible T4")
+
+
+def inspect_output(np, out):
+    if len(out) != 1 or out[0][0] != 48000:
+        raise ValueError("Expected one native 48 kHz segment")
+    pcm = np.asarray(out[0][1])
+    if pcm.ndim != 1 or pcm.dtype != np.int16 or not np.any(pcm):
+        raise ValueError("Invalid native PCM")
+    return int(pcm.size)
+
+
+def run(probe, root, ref, prompt, text):
+    from subprocess import check_output
+    if check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip() != PIN:
+        raise ValueError("Expected exact pinned runtime checkout")
+    os.chdir(root)
+    sys.path[:0] = [str(root), str(root / "GPT_SoVITS")]
+
+    def verify_stock():
+        from tools.run_stock_v5dev_exact import CONFIG, verify
+        verify(root)
+        return CONFIG
+
+    config_file = probe.step("checkpoint_integrity", verify_stock)
+
+    def load_imports():
+        import numpy as np
+        import torch
+        from GPT_SoVITS.TTS_infer_pack.TTS import TTS, TTS_Config
+        return np, torch, TTS, TTS_Config
+
+    np, torch, TTS, TTS_Config = probe.step("runtime_import", load_imports)
+    probe.step("single_visible_t4", lambda: hardware(torch))
+    with TemporaryDirectory(prefix="stock-v5dev-smoke-") as folder:
+        def load_config():
+            yaml = shutil.copyfile(root / config_file, Path(folder) / "tts.yaml")
+            cfg = TTS_Config(yaml)
+            if str(cfg.device).split(":")[0] != "cuda" or cfg.is_half or cfg.version != "v5dev":
+                raise ValueError("Expected stock FP32 configuration")
+            return cfg
+
+        cfg = probe.step("config", load_config)
+
+        def load_engine():
+            obj = TTS(cfg)
+            if obj.configs.version != "v5dev" or obj.precision != torch.float32:
+                raise ValueError("Expected loaded stock FP32 engine")
+            return obj
+
+        engine = probe.step("model_load", load_engine)
+        with torch.no_grad():
+            probe.step("reference_audio", lambda: engine.set_ref_audio(str(ref)))
+
+        def render():
+            return list(engine.run(dict(
+                ref_audio_path=str(ref), prompt_text=prompt, prompt_lang="all_ko",
+                text=text, text_lang="all_ko", seed=2027,
+                batch_size=1, parallel_infer=False, use_cuda_graph=False,
+                use_flash_attention=False, sample_steps=32, cfg_rate=1.30,
+                text_split_method="cut0", split_bucket=False, return_fragment=False,
+                streaming_mode=False, cache_dit_mode="off",
+            )))
+
+        out = probe.step("single_stock_render", render)
+        samples = probe.step("native_pcm_validation", lambda: inspect_output(np, out))
+        probe.report.update(status="completed", stage="finished", native_sample_count=samples)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--root", required=True, type=Path)
+    parser.add_argument("--ref", required=True, type=Path)
+    parser.add_argument("--prompt", required=True)
+    parser.add_argument("--text", required=True)
+    args = parser.parse_args()
+    probe = Probe()
+    try:
+        root = args.root.resolve(strict=True)
+        ref = args.ref.resolve(strict=True)
+        if not args.prompt.strip() or not args.text.strip():
+            raise ValueError("Expected nonempty reference and target texts")
+        for key in list(os.environ):
+            if key.startswith("GSV_DBCACHE"):
+                del os.environ[key]
+        os.environ.update(GSV_DBCACHE="off", GSV_EXACT_REF_MEL_CACHE="0")
+        # Only emit gate names, allowlisted failure kinds, and a sample count.
+        with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
+            run(probe, root, ref, args.prompt, args.text)
+    except Exception as exc:
+        probe.report["failure_kind"] = fail_enum(exc)
+    print(json.dumps(probe.report, allow_nan=False))
+    return 0 if probe.report["status"] == "completed" else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
