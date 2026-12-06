@@ -19,3 +19,9 @@ CPU-only workflow 47608653478 recovered the exact version 1 V17 guard manifest, 
 Optional `--decode-pcm` hashes the canonical 16 kHz mono float32 samples rather than the container bytes, and rejects near-silence or excessive full-scale clipping. A test confirms that WAV and FLAC files with identical decoded PCM match despite different bytes. When a validated historical Zeroth manifest is supplied, decoded digests are also blocked using its original decoded `sha256`, not its generated WAV checksum. This is exact duplication only, not a resampling/near-duplicate detector or human quality review.
 
 The public test parquet alone retained all ten feasible bundles under the decoded screen, with no rejected eligible audio. [Decoded-only results](s1-zeroth-decoded-preflight.json) have zero history hashes; they do not replace the earlier real V17 speaker/text exclusion. Re-run both checks together against the private pinned archive before locking the panel.
+
+## V17 PCM cross-check
+
+CPU-only [workflow 47615870299](https://github.com/pymood1/GPT-SoVITS-improve/actions/runs/47615870299) matched all six canonical historical hashes in the pinned source and excluded their speakers, transcripts, and exact decoded audio. Eight bundles remained. This validates the V17 exclusion, not every previous test. The documented V19 test contains four additional speakers and must be checked before counting independent speakers. If this test split no longer supports six fresh speakers, do not reuse them or shrink the threshold after seeing scores; look for an independent licensed Korean corpus, and verify candidate training provenance separately.
+
+[Sanitized PCM cross-check](s1-zeroth-v53-pcm-crosscheck.json).
