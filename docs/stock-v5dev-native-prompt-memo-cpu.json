@@ -1,0 +1,27 @@
+{
+  "torch": "2.10.0+cpu",
+  "cases": {
+    "cold": "miss",
+    "warm with native fresh views": "hit",
+    "same phone values in fresh list": "hit",
+    "phone list mutation": "miss",
+    "phone mutation stabilized": "hit",
+    "versioned semantic mutation": "miss",
+    "irrelevant secondary tuple field": "hit",
+    "versioned spectrum mutation": "miss",
+    "same bytes new spectrum identity": "miss",
+    "bare tensor spectrum": "miss",
+    "defensive feature clones": "hit",
+    "cloned output does not poison cache": "hit",
+    "inference mode bypass": "miss",
+    "return to no_grad after bypass": "miss",
+    "reloaded model miss": "miss",
+    "reloaded model warm": "hit",
+    "explicit clear": "miss"
+  },
+  "warm_exact_pairs": 12,
+  "cpu_reference_direct_p50_ms": 124.92253600000001,
+  "cpu_reference_cache_p50_ms": 1.5041950000000002,
+  "scope": "Native prompt input and reference encoder, synthetic weights and inputs. No PCM.",
+  "source_commit": "f1798663c8da111ed13882b22430939a1f08264a"
+}
