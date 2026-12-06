@@ -1,10 +1,11 @@
-"""Header-only inventory of Zeroth Korean pinned test, never exports clips or speaker IDs."""
+"""Inventory Zeroth Korean pinned test; never export clips, text or speaker IDs."""
 import argparse
 from collections import Counter, defaultdict
 import hashlib
 import io
 from itertools import combinations
 import json
+import re
 from pathlib import Path
 import unicodedata
 
@@ -15,8 +16,20 @@ def text_key(value):
     return "".join(c for c in unicodedata.normalize("NFKC", value).casefold() if c.isalnum())
 
 
-def read_inventory(path):
+def canonical_pcm(np, wave, rate):
+    if rate != 16000 or wave.ndim != 1 or len(wave) == 0 or not np.isfinite(wave).all():
+        return None, "invalid_decoded_pcm"
+    if float(np.sqrt(np.mean(wave.astype(np.float64)**2))) < 1e-4:
+        return None, "near_silent"
+    if float(np.mean(np.abs(wave) >= .999)) > .001:
+        return None, "clipping"
+    normalized = np.ascontiguousarray(wave, dtype="<f4")
+    return hashlib.sha256(normalized.tobytes()).hexdigest(), None
+
+
+def read_inventory(path, *, decode_pcm=False):
     import pyarrow.parquet as pq
+    import numpy as np
     import soundfile as sf
 
     tab = pq.ParquetFile(path)
@@ -46,15 +59,25 @@ def read_inventory(path):
                 roles.add("short_target")
             if 8 <= seconds <= 18 and len(t) >= 50:
                 roles.add("long_target")
-            groups[str(row["speaker_id"])].append((key, t, hashlib.sha256(wav).hexdigest(), roles))
+            group = groups[str(row["speaker_id"])]
+            if not roles:
+                continue
+            digest = hashlib.sha256(wav).hexdigest()
+            if decode_pcm:
+                samples, rate = sf.read(io.BytesIO(wav), dtype="float32")
+                digest, rejected = canonical_pcm(np, samples, rate)
+                if rejected:
+                    reason[rejected] += 1
+                    continue
+            group.append((key, t, digest, roles))
     return groups, reason, len(ids)
 
 
-def select(groups, blocked_speakers=frozenset(), blocked_text=frozenset()):
+def select(groups, blocked_speakers=frozenset(), blocked_text=frozenset(), blocked_pcm=frozenset()):
     # Inventory only. Apart from blocking known speakers/text, this ensures
     # one distinct reference+short+long bundle per speaker, never cross-role
     # duplicate transcripts or source audio. No quality scores are read.
-    text_seen, digest_seen = set(blocked_text), set()
+    text_seen, digest_seen = set(blocked_text), set(blocked_pcm)
     plans = 0
     pools = Counter()
     for speaker in sorted(groups):
@@ -89,24 +112,32 @@ def main():
     p.add_argument("test_parquet", type=Path)
     p.add_argument("--prior-manifest", type=Path, action="append", default=[])
     p.add_argument("--expect-sha256", required=True)
+    p.add_argument("--decode-pcm", action="store_true")
     args = p.parse_args()
     with args.test_parquet.open("rb") as src:
         h = hashlib.file_digest(src, "sha256").hexdigest()
     if h != args.expect_sha256:
         p.error("Unexpected parquet digest")
-    blocked, prior_text, checked = set(), set(), 0
+    blocked, prior_text, prior_pcm, checked = set(), set(), set(), 0
     for file in args.prior_manifest:
         m = json.loads(file.read_text())
         if m.get("dataset") != "kresnik/zeroth_korean" or m.get("split") != "test" or not m.get("pairs"):
             p.error("Expected nonempty Zeroth test prior manifest")
         for pair in m["pairs"]:
             blocked.add(str(pair["speaker_id"]))
-            prior_text.update(text_key(r["text"]) for r in [pair["reference"], *pair["targets"]])
+            samples = [pair["reference"], *pair["targets"]]
+            prior_text.update(text_key(r["text"]) for r in samples)
+            if args.decode_pcm:
+                for r in samples:
+                    digest = r.get("sha256", "")
+                    if not re.fullmatch(r"[0-9a-f]{64}", digest):
+                        p.error("Expected canonical decoded float32 hash for every historical row")
+                    prior_pcm.add(digest)
         checked += 1
-    groups, reason, nrows = read_inventory(args.test_parquet)
-    planned, pools = select(groups, blocked, prior_text)
+    groups, reason, nrows = read_inventory(args.test_parquet, decode_pcm=args.decode_pcm)
+    planned, pools = select(groups, blocked, prior_text, prior_pcm)
     # Stress potential historical overlap without asserting which speakers were used.
-    stress = [select(groups, blocked | set(pair), prior_text)[0]
+    stress = [select(groups, blocked | set(pair), prior_text, prior_pcm)[0]
               for pair in combinations(sorted(set(groups) - blocked), 2)]
     print(json.dumps({"source_revision": REV, "parquet_sha256": h, "rows": nrows,
                       "source_speaker_count":len(groups), "header_rejections":dict(reason),
@@ -115,7 +146,9 @@ def main():
                       "simulated_two_more_speakers_excluded":{
                           "combinations":len(stress), "min":min(stress, default=None),
                           "max":max(stress, default=None)},
-                      "panel_locked":False, "scope":"header and transcript-dedup preflight only"}, indent=2))
+                      "panel_locked":False, "historical_pcm_hashes_checked":len(prior_pcm),
+                      "scope": ("decoded PCM, clipping and transcript-dedup preflight" if args.decode_pcm
+                                else "header and transcript-dedup preflight only")}, indent=2))
 
 
 if __name__ == "__main__":

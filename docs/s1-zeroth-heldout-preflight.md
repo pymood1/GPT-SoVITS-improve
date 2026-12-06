@@ -13,3 +13,9 @@ Before locking: supply verified historical Zeroth test manifests with `--prior-m
 CPU-only workflow 47608653478 recovered the exact version 1 V17 guard manifest, verified the prior worker identity, and excluded its two test speakers and their known transcripts before re-running the same pinned parquet inventory. **Eight** reference/short/long bundles remained. Across all 28 ways of removing another two speakers, **six** remained each time. Neither this stress check nor the V17 exclusion proves the candidate was unseen by training or by other experiments. The next panel still needs a cross-history check and decoded-audio validation before it can be locked.
 
 [Sanitized V17 exclusion summary](s1-zeroth-v53-panel-exclusion.json).
+
+## Decoded audio screen
+
+Optional `--decode-pcm` hashes the canonical 16 kHz mono float32 samples rather than the container bytes, and rejects near-silence or excessive full-scale clipping. A test confirms that WAV and FLAC files with identical decoded PCM match despite different bytes. When a validated historical Zeroth manifest is supplied, decoded digests are also blocked using its original decoded `sha256`, not its generated WAV checksum. This is exact duplication only, not a resampling/near-duplicate detector or human quality review.
+
+The public test parquet alone retained all ten feasible bundles under the decoded screen, with no rejected eligible audio. [Decoded-only results](s1-zeroth-decoded-preflight.json) have zero history hashes; they do not replace the earlier real V17 speaker/text exclusion. Re-run both checks together against the private pinned archive before locking the panel.
