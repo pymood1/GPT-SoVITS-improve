@@ -1,0 +1,37 @@
+{
+  "torch": "2.10.0+cpu",
+  "threads": 2,
+  "mkldnn": true,
+  "synthetic_inputs": true,
+  "cpu_only": true,
+  "waveform_test": false,
+  "cases": [
+    {
+      "seconds_nominal": 3,
+      "admitted": 4,
+      "post_admission_exact": 12,
+      "admission_ms_median": 540.7645775000134,
+      "native_ms_median": 231.04015750000428,
+      "clone_only_ms_median": 0.06781950000345205
+    },
+    {
+      "seconds_nominal": 6,
+      "admitted": 4,
+      "post_admission_exact": 12,
+      "admission_ms_median": 683.1238589999913,
+      "native_ms_median": 351.54835099999104,
+      "clone_only_ms_median": 0.16139950000138015
+    },
+    {
+      "seconds_nominal": 10,
+      "admitted": 4,
+      "post_admission_exact": 12,
+      "admission_ms_median": 1008.2747529999949,
+      "native_ms_median": 512.3601444999935,
+      "clone_only_ms_median": 0.3415525000036723
+    }
+  ],
+  "runtime_commit": "7074c439a2964c01abe8605eff19d818238015ad",
+  "checkpoint_sha256": "16c11fc588a9229a479316a11fc0f518087e79773f5271666a90b39d50460407",
+  "note": "One process, previously observed mismatches are not erased. Admission uses a second full native call and exact bitwise finite comparisons; clones-only timing excludes keying and overhead. Not wired into TTS; no waveform or GPU parity/speed inference."
+}
