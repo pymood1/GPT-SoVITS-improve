@@ -39,6 +39,13 @@ def fail_enum(error):
         return "file_not_found"
     if isinstance(error, LookupError):
         return "lookup_error"
+    if isinstance(error, ValueError):
+        if msg == "Stock repeat changed native PCM":
+            return "stock_repeat_unstable"
+        if msg == "Profiler changed native PCM":
+            return "profile_pcm_mismatch"
+        if msg.startswith("Unexpected stage call count: "):
+            return "stage_count_mismatch"
     if isinstance(error, (ValueError, AssertionError)):
         return "validation_error"
     if msg.startswith("CUDA error:"):
@@ -96,7 +103,7 @@ def load_stock_config(config_type, source, destination):
     return cfg
 
 
-def run(probe, root, ref, prompt, text, receipt_path=None):
+def run(probe, root, ref, prompt, text, receipt_path=None, medium=None):
     from subprocess import check_output
     if check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip() != PIN:
         raise ValueError("Expected exact pinned runtime checkout")
@@ -132,15 +139,41 @@ def run(probe, root, ref, prompt, text, receipt_path=None):
         with torch.no_grad():
             probe.step("reference_audio", lambda: engine.set_ref_audio(str(ref)))
 
-        def render():
+        def render(seed=2027, target=text):
             return engine.run(dict(
                 ref_audio_path=str(ref), prompt_text=prompt, prompt_lang="all_ko",
-                text=text, text_lang="all_ko", seed=2027,
+                text=target, text_lang="all_ko", seed=seed,
                 batch_size=1, parallel_infer=False, use_cuda_graph=False,
                 use_flash_attention=False, sample_steps=32, cfg_rate=1.30,
                 text_split_method="cut0", split_bucket=False, return_fragment=False,
                 streaming_mode=False, cache_dit_mode="off",
             ))
+
+        if medium is not None:
+            import importlib
+            from v50_stock_stage_probe import trace_stock
+            from v50_stock_stage_protocol import profile_cases
+            module = importlib.import_module(TTS.__module__)
+            device = torch.device(engine.configs.device)
+            cases = {"short": text, "medium": medium}
+
+            def invoke(label, seed, profiled):
+                def native():
+                    out = render_with_primary_failure(lambda: render(seed, cases[label]), probe)
+                    if "failure_kind" in probe.report:
+                        raise RuntimeError("Original stock render threw before recovery")
+                    return out
+                if profiled:
+                    out, metrics = trace_stock(engine, module, native, cuda=torch.cuda, device=device)
+                else:
+                    out, metrics = native(), None
+                inspect_output(np, out)
+                return np.asarray(out[0][1]).tobytes(order="C"), metrics
+
+            profiles = probe.step("stage_profile", lambda: profile_cases(
+                invoke, sync=lambda: torch.cuda.synchronize(device)))
+            probe.report.update(status="completed", stage="finished", stage_profiles=profiles)
+            return
 
         out = probe.step("single_stock_render", lambda: render_with_primary_failure(render, probe, receipt_path))
         if "failure_kind" in probe.report:
@@ -156,12 +189,15 @@ def main():
     parser.add_argument("--prompt", required=True)
     parser.add_argument("--text", required=True)
     parser.add_argument("--failure-receipt", type=Path)
+    parser.add_argument("--stage-medium", help="Opt-in second fixed target for stock stage profiling")
     args = parser.parse_args()
     probe = Probe()
+    if args.stage_medium is not None:
+        probe.report = {"status": "failed", "stage": "startup", "stock_only": True, "profile_only": True}
     try:
         root = args.root.resolve(strict=True)
         ref = args.ref.resolve(strict=True)
-        if not args.prompt.strip() or not args.text.strip():
+        if not args.prompt.strip() or not args.text.strip() or (args.stage_medium is not None and not args.stage_medium.strip()):
             raise ValueError("Expected nonempty reference and target texts")
         for key in list(os.environ):
             if key.startswith("GSV_DBCACHE"):
@@ -169,7 +205,7 @@ def main():
         os.environ.update(GSV_DBCACHE="off", GSV_EXACT_REF_MEL_CACHE="0")
         # Only emit gate names, allowlisted failure kinds, and a sample count.
         with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
-            run(probe, root, ref, args.prompt, args.text, args.failure_receipt)
+            run(probe, root, ref, args.prompt, args.text, args.failure_receipt, args.stage_medium)
     except Exception as exc:
         probe.report.setdefault("failure_kind", fail_enum(exc))
     print(json.dumps(probe.report, allow_nan=False))

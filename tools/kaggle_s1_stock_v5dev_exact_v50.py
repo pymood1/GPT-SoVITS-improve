@@ -14,6 +14,8 @@ import wave
 
 PROFILE = "public-ko-stock-v5dev-exact-v50"
 PROBE_PROFILE = "public-ko-stock-v5dev-one-render-probe"
+STAGE_PROFILE = "public-ko-stock-v5dev-stage-probe"
+MEDIUM_TEXT = "내일 아침에는 작은 노트를 챙겨 도서관에 들르고 점심을 먹은 뒤에는 강가를 천천히 걸으면서 저녁에 읽을 책을 고르고 싶어요."
 SOURCE_SLUG = "gpt-sovits-s1-next-45952006429"
 SOURCE_KERNEL = "pymood1/" + SOURCE_SLUG
 SOURCE_SHA = "8edca921ad16e76c9786bcc1c43ad140a06534a2"
@@ -30,7 +32,7 @@ GPU_UUID = re.compile(r"GPU-(?:[0-9a-fA-F]{8}-)(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]
 
 def validate_request(req):
     if (set(req) != {"profile", "source_kernel", "code_sha"}
-            or req["profile"] not in (PROFILE, PROBE_PROFILE) or req["source_kernel"] != SOURCE_KERNEL
+            or req["profile"] not in (PROFILE, PROBE_PROFILE, STAGE_PROFILE) or req["source_kernel"] != SOURCE_KERNEL
             or not SHA.fullmatch(req["code_sha"])):
         raise ValueError("Unexpected benchmark request")
 
@@ -180,6 +182,58 @@ def validate_probe_receipt(receipt):
     return receipt
 
 
+def validate_stage_receipt(r):
+    common = {"status", "stage", "stock_only", "profile_only"}
+    allowed_stages = {"startup", "checkpoint_integrity", "runtime_import", "single_visible_t4",
+                      "config", "model_load", "reference_audio", "stage_profile", "finished"}
+    if (not isinstance(r, dict) or not common <= set(r)
+            or r["stock_only"] is not True or r["profile_only"] is not True
+            or r["stage"] not in allowed_stages
+            or r.get("last_passed_stage", "startup") not in allowed_stages):
+        raise ValueError("Invalid stage profile receipt")
+    if r["status"] == "failed":
+        known = {"cuda_out_of_memory", "checkpoint_mismatch", "import_error", "file_not_found",
+                 "lookup_error", "validation_error", "cuda_runtime_error", "runtime_error",
+                 "stock_repeat_unstable", "profile_pcm_mismatch", "stage_count_mismatch"}
+        if (r["stage"] == "finished" or r.get("failure_kind") not in known
+                or set(r) - (common | {"last_passed_stage", "failure_kind"})):
+            raise ValueError("Invalid failed stage profile receipt")
+        return r
+    if (r["status"] != "completed" or r["stage"] != "finished"
+            or r.get("last_passed_stage") != "stage_profile"
+            or set(r) != common | {"last_passed_stage", "stage_profiles"}
+            or set(r["stage_profiles"]) != {"short", "medium"}):
+        raise ValueError("Invalid completed stage profile receipt")
+    valid = lambda x: type(x) in (float, int) and math.isfinite(x) and 0 <= x <= 300000
+    expected = {"text_frontend": 1, "s1_semantic": 1, "s2_conditioning": 2,
+                "reference_mel": 1, "s2_diffusion": 1, "vocoder": 1, "pcm_postprocess": 1}
+    for case in r["stage_profiles"].values():
+        required = {"stock_repeat_exact", "profile_pcm_exact", "stock_wall_ms",
+                    "profile_delta_ms", "max_abs_delta_ms", "stage_timing_usable"}
+        usable = case.get("stage_timing_usable")
+        if (type(usable) is not bool or set(case) != required | ({"profile"} if usable else set())
+                or any(type(case[k]) is not int or case[k] != 2 for k in ("stock_repeat_exact", "profile_pcm_exact"))
+                or not valid(case["stock_wall_ms"]) or not case["stock_wall_ms"]
+                or not valid(case["max_abs_delta_ms"])
+                or type(case["profile_delta_ms"]) not in (int, float)
+                or not valid(abs(case["profile_delta_ms"]))
+                or abs(case["profile_delta_ms"]) > case["max_abs_delta_ms"]):
+            raise ValueError("Unbounded profiling case")
+        if usable:
+            row = case["profile"]
+            if (set(row) != {"wall_ms", "cuda_interval_ms", "stages"}
+                    or not valid(row["wall_ms"]) or not row["wall_ms"]
+                    or not valid(row["cuda_interval_ms"]) or not row["cuda_interval_ms"]
+                    or set(row["stages"]) != set(expected)):
+                raise ValueError("Invalid timing summary")
+            for name, obs in row["stages"].items():
+                if (set(obs) != {"calls", "host_interval_ms", "cuda_interval_ms"}
+                        or type(obs["calls"]) is not int or obs["calls"] != expected[name]
+                        or not valid(obs["host_interval_ms"]) or not valid(obs["cuda_interval_ms"])):
+                    raise ValueError("Unbounded stage")
+    return r
+
+
 def prepare_benchmark_entry(root, private):
     # Keep the pinned engine checkout immutable. Adapt only the harness's
     # Path-to-str boundary, already reproduced and fixed in the stock probe.
@@ -258,7 +312,8 @@ except LookupError:
 assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
 """], "frontend", 180)
     quiet(["git", "diff", "--exit-code", "HEAD", "--"], "runtime-integrity", 45)
-    if req["profile"] == PROBE_PROFILE:
+    if req["profile"] in (PROBE_PROFILE, STAGE_PROFILE):
+        stage_mode = req["profile"] == STAGE_PROFILE
         report["stage"] = "stock_probe_fetch"
         probe_path = private / "v50_stock_render_probe.py"
         # The worker's request pins the diagnostic code, separately from the
@@ -267,14 +322,20 @@ assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
         probe_source = quiet(["git", "show", req["code_sha"] + ":tools/v50_stock_render_probe.py"],
                              "probe-source", 25)
         probe_path.write_bytes(probe_source.read_bytes())
-        report["stage"] = "stock_probe"
+        argv_extra = []
+        if stage_mode:
+            for name in ("v50_stock_stage_probe.py", "v50_stock_stage_protocol.py"):
+                source = quiet(["git", "show", req["code_sha"] + ":tools/" + name], "stage-source", 25)
+                (private / name).write_bytes(source.read_bytes())
+            argv_extra = ["--stage-medium", MEDIUM_TEXT]
+        report["stage"] = "stock_stage_profile" if stage_mode else "stock_probe"
         log = private / "stock-probe.log"
         early = private / "stock-first-failure.json"
         exit_code = 0
         try:
             quiet([sys.executable, "-u", str(probe_path), "--root", str(root),
                    "--ref", str(ref), "--prompt", prompt, "--text", TARGET_TEXT,
-                   "--failure-receipt", str(early)], "stock-probe", 420)
+                   "--failure-receipt", str(early)] + argv_extra, "stock-probe", 720 if stage_mode else 420)
         except subprocess.CalledProcessError as exc:
             exit_code = exc.returncode
         except subprocess.TimeoutExpired:
@@ -288,10 +349,11 @@ assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
         with log.open("rb") as src:
             src.seek(max(0, src.seek(0, os.SEEK_END) - 32768))
             output = src.read().decode("utf-8", "replace").splitlines()
-        receipt = validate_probe_receipt(json.loads(output[-1]))
+        validator = validate_stage_receipt if stage_mode else validate_probe_receipt
+        receipt = validator(json.loads(output[-1]))
         if (exit_code, receipt["status"]) not in ((0, "completed"), (2, "failed")):
             raise ValueError("Stock probe receipt does not match exit status")
-        report["stock_probe"] = receipt
+        report["stock_stage_profile" if stage_mode else "stock_probe"] = receipt
         if exit_code == 0:
             report.update(status="completed", stage="finished")
         return
@@ -324,7 +386,7 @@ def main(req):
     start = time.monotonic()
     report = dict(status="failed", stage="request", code_sha=req["code_sha"],
                   speed_code_sha=SPEED_SHA,
-                  profile=req['profile'] if req.get('profile') in (PROFILE, PROBE_PROFILE) else 'invalid',
+                  profile=req['profile'] if req.get('profile') in (PROFILE, PROBE_PROFILE, STAGE_PROFILE) else 'invalid',
                   training_performed=False)
     try:
         validate_request(req)

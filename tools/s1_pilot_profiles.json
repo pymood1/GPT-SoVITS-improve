@@ -501,5 +501,12 @@
     "timeout_seconds": 3600,
     "extra_sources": [],
     "analysis": null
+  },
+  "public-ko-stock-v5dev-stage-probe": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_stock_v5dev_exact_v50.py",
+    "timeout_seconds": 3600,
+    "extra_sources": [],
+    "analysis": null
   }
 }

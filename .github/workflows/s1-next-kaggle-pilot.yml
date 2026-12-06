@@ -392,6 +392,7 @@ jobs:
           python -m pip install numpy soundfile
           python -m unittest discover -s tests -p 'test_s1_stock_v5dev_exact_v50.py'
           python -m unittest discover -s tests -p 'test_v50_stock_render_probe.py'
+          python -m unittest discover -s tests -p 'test_v50_stock_stage_*.py'
           python -m py_compile tools/s1_s2_acoustic_isolation.py tools/kaggle_s1_s2_acoustic_isolation.py
           python tools/s1_s2_acoustic_isolation.py --selftest
           python -m py_compile tools/s1_s2_acoustic_cfg.py tools/kaggle_s1_s2_acoustic_cfg.py
@@ -502,7 +503,7 @@ jobs:
           KAGGLE_USERNAME: pymood1
         run: |
           set -euo pipefail
-          if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-stock-v5dev-exact-v50","public-ko-stock-v5dev-one-render-probe"))'; then
+          if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-stock-v5dev-exact-v50","public-ko-stock-v5dev-one-render-probe","public-ko-stock-v5dev-stage-probe"))'; then
             python -m pip install --disable-pip-version-check kagglehub
             timeout 240 python -m tools.s1_v50_preflight
           fi
