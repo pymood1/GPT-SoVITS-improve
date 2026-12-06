@@ -106,6 +106,52 @@ def select_one_t4(inventory, report):
     return uuids[0]
 
 
+def classify_benchmark_failure(log_path):
+    # Inspect only bounded tail bytes, never export exception messages, paths,
+    # lines, prompts, environment variables, device IDs or full tracebacks.
+    if not log_path.is_file():
+        return "benchmark_log_missing"
+    with log_path.open("rb") as src:
+        src.seek(max(0, src.seek(0, os.SEEK_END) - 32768))
+        rows = src.read().decode("utf-8", "replace").splitlines()
+    messages = (
+        ("Stock repeated PCM differs before timing;", "stock_repeat_unstable"),
+        ("Stock repeated PCM differs at a failed seed:", "stock_repeat_unstable"),
+        ("Stock PCM changed by the end of timing;", "stock_repeat_unstable"),
+        ("Native PCM changed at fixed seed;", "pcm_mismatch"),
+        ("An optimized measured request did not hit the cache.", "cache_miss"),
+        ("Reference cache was reset during a warm run.", "cache_reset"),
+        ("Baseline took a cache hit.", "baseline_hit"),
+        ("Not the pinned stock checkpoint:", "checkpoint_mismatch"),
+        ("Expected single native 48 kHz output", "output_format"),
+        ("Invalid native PCM", "invalid_pcm"),
+        ("CUDA device required for the full benchmark", "cuda_unavailable"),
+        ("The engine must actually use CUDA", "cuda_unavailable"),
+    )
+    for line in reversed(rows[-180:]):
+        row = line.strip()
+        tagged = re.fullmatch(r"(?:[A-Za-z_][A-Za-z_.0-9]*[.])?([A-Za-z_]+(?:Error|Exception)): (.*)", row)
+        msg = tagged[2] if tagged else (
+            row.partition(": error: ")[2] if ": error: " in row else row)
+        for prefix, label in messages:
+            if msg.startswith(prefix):
+                return label
+        if tagged:
+            error = tagged[1]
+            if error == "OutOfMemoryError" or (
+                    error == "RuntimeError" and msg.startswith("CUDA out of memory")):
+                return "cuda_out_of_memory"
+            if error in ("ModuleNotFoundError", "ImportError"):
+                return "import_error"
+            if error == "FileNotFoundError":
+                return "file_not_found"
+            if error == "RuntimeError" and msg.startswith("CUDA error:"):
+                return "cuda_runtime_error"
+            if error == "LookupError":
+                return "lookup_error"
+    return "runtime_error"
+
+
 def run(req, report, private):
     validate_request(req)
     report["stage"] = "source"
@@ -176,20 +222,12 @@ assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
     try:
         log = quiet([sys.executable, "-u", "-m", "tools.check_stock_v5dev_exact",
                      "--ref", str(ref), "--prompt", prompt, "--text", TARGET_TEXT], "benchmark", 900)
-    except subprocess.CalledProcessError:
-        log_tail = (private / "benchmark.log").read_text(errors="replace").splitlines()[-6:]
-        names = {
-            "Stock repeated PCM differs before timing": "stock_repeat_unstable",
-            "Stock repeated PCM differs at a failed seed": "stock_repeat_unstable",
-            "Stock PCM changed by the end of timing": "stock_repeat_unstable",
-            "Native PCM changed at fixed seed": "pcm_mismatch",
-            "An optimized measured request did not hit": "cache_miss",
-            "Baseline took a cache hit": "baseline_hit",
-            "Not the pinned stock checkpoint": "checkpoint_mismatch",
-        }
-        report["benchmark_failure"] = next((label for prefix, label in names.items()
-                                            if any(line.startswith(prefix) for line in log_tail)),
-                                           "runtime_error")
+    except subprocess.CalledProcessError as exc:
+        report["benchmark_failure"] = classify_benchmark_failure(private / "benchmark.log")
+        report["benchmark_exit_code"] = exc.returncode
+        raise
+    except subprocess.TimeoutExpired:
+        report["benchmark_failure"] = "benchmark_timeout"
         raise
     metrics = json.loads(log.read_text().splitlines()[-1])
     report.update(status="completed", stage="finished", metrics=validate_metrics(metrics))

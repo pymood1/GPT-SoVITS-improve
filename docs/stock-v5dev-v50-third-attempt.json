@@ -1,0 +1,26 @@
+{
+  "pilot_run": 47588351695,
+  "pilot_job": 145888650054,
+  "artifact": 15966552439,
+  "remote_kernel_version": 1,
+  "worker": {
+    "benchmark_failure": "runtime_error",
+    "code_sha": "6a87e4dd9d3638edb35a3442400702536c295f62",
+    "error_type": "CalledProcessError",
+    "host_gpu_count": 2,
+    "host_t4_count": 2,
+    "license": "CC-BY-4.0",
+    "logical_gpu_count": 1,
+    "profile": "public-ko-stock-v5dev-exact-v50",
+    "seconds": 261.918,
+    "source_attribution": "Zeroth Project, OpenSLR SLR40",
+    "source_dataset": "kresnik/zeroth_korean",
+    "source_revision": "1fe937899f828af822293d05e086200946088bdf",
+    "speed_code_sha": "7074c439a2964c01abe8605eff19d818238015ad",
+    "stage": "benchmark",
+    "status": "failed",
+    "training_performed": false
+  },
+  "inference_measured": false,
+  "diagnosis": "Single logical T4 and frontend setup passed. Benchmark subprocess exited nonzero; last attempt retained no raw logs. Exact cause beyond failure stage is unknown. No new launch accompanying diagnostic patch."
+}

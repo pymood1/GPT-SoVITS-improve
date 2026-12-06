@@ -110,6 +110,22 @@ class StockPilotTests(unittest.TestCase):
             with self.subTest(fixture=fixture), self.assertRaises(ValueError):
                 pilot.select_one_t4(fixture, {})
 
+    def test_benchmark_failure_safe_taxonomy(self):
+        logfile = self.mount / "benchmark.log"
+        self.assertEqual(pilot.classify_benchmark_failure(logfile), "benchmark_log_missing")
+        for detail, label in (
+            ("ValueError: Not the pinned stock checkpoint: /private/name", "checkpoint_mismatch"),
+            ("check_stock.py: error: CUDA device required for the full benchmark", "cuda_unavailable"),
+            ("torch.OutOfMemoryError: CUDA out of memory. /private/speech", "cuda_out_of_memory"),
+            ("FileNotFoundError: /private/speech", "file_not_found"),
+            ("Stock repeated PCM differs before timing; parity is inconclusive.", "stock_repeat_unstable"),
+            ("RuntimeError: unknown phrase: private data", "runtime_error"),
+        ):
+            with self.subTest(label=label):
+                logfile.write_text("noise\n" * 10000 + detail + "\n")
+                self.assertEqual(pilot.classify_benchmark_failure(logfile), label)
+                self.assertNotIn("private", pilot.classify_benchmark_failure(logfile))
+
     def test_numeric_result_only(self):
         good = dict(identical_pcm_pairs=6, warmed_requests_with_hits=6,
                     minimum_optimized_hits=1, baseline_repeat_control=True, baseline_median_seconds=1.,
