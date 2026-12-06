@@ -1,0 +1,679 @@
+{
+  "source_commit": "76196de5fe2e56c76fcdcf4332d09ede22839291",
+  "replays": [
+    {
+      "torch": "2.10.0+cpu",
+      "threads": 2,
+      "mkldnn": true,
+      "result": {
+        "outcome": "warm_mismatch",
+        "nominal_seconds": 3,
+        "sample_index": 0,
+        "warm_pairs_exact_before": 0,
+        "cache_hits": 2,
+        "rng_unchanged": true,
+        "diagnostics_rng_unchanged": true,
+        "stock_vs_warm": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": false,
+            "bit_mismatches": 152817,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0.000006377696990966797
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": false,
+            "bit_mismatches": 510,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0.000026404857635498047
+          }
+        },
+        "stock_vs_cold": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": false,
+            "bit_mismatches": 152817,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0.000006377696990966797
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": false,
+            "bit_mismatches": 510,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0.000026404857635498047
+          }
+        },
+        "stock_vs_next_stock": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          }
+        },
+        "next_stock_vs_second_stock": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          }
+        },
+        "warm_vs_cold": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          }
+        },
+        "warm_vs_next_hit": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          }
+        }
+      }
+    }
+  ],
+  "stock_only": [
+    {
+      "torch": "2.10.0+cpu",
+      "threads": 2,
+      "mkldnn": true,
+      "result": {
+        "outcome": "stock_only",
+        "rng_unchanged": true,
+        "stock_cold_vs_warm": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          }
+        },
+        "stock_warm_vs_next": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          }
+        },
+        "stock_warm_vs_final": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          }
+        }
+      }
+    },
+    {
+      "torch": "2.10.0+cpu",
+      "threads": 2,
+      "mkldnn": true,
+      "result": {
+        "outcome": "stock_only",
+        "rng_unchanged": true,
+        "stock_cold_vs_warm": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          }
+        },
+        "stock_warm_vs_next": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          }
+        },
+        "stock_warm_vs_final": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          }
+        }
+      }
+    },
+    {
+      "torch": "2.10.0+cpu",
+      "threads": 2,
+      "mkldnn": true,
+      "result": {
+        "outcome": "stock_only",
+        "rng_unchanged": true,
+        "stock_cold_vs_warm": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          }
+        },
+        "stock_warm_vs_next": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          }
+        },
+        "stock_warm_vs_final": {
+          "reference_features": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              153600,
+              300,
+              1
+            ],
+            "right_stride": [
+              153600,
+              300,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          },
+          "speaker_condition": {
+            "same_shape": true,
+            "left_dtype": "torch.float32",
+            "right_dtype": "torch.float32",
+            "left_stride": [
+              512,
+              1,
+              1
+            ],
+            "right_stride": [
+              512,
+              1,
+              1
+            ],
+            "fp32_bit_equal": true,
+            "bit_mismatches": 0,
+            "nonfinite_pairs": 0,
+            "sign_zero_only_mismatches": 0,
+            "finite_max_abs_delta": 0
+          }
+        }
+      }
+    }
+  ],
+  "full_pcm_verified": false
+}
