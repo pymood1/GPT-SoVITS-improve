@@ -1,0 +1,74 @@
+{
+  "source_runtime": "7074c439a2964c01abe8605eff19d818238015ad",
+  "checkpoint_sha256": "16c11fc588a9229a479316a11fc0f518087e79773f5271666a90b39d50460407",
+  "full32": {
+    "rows": [
+      {
+        "frames": 24,
+        "prompt_frames": 9,
+        "steps": 32,
+        "seed": 2027,
+        "velocity_pairs_exact": 64,
+        "projection_hits": 736,
+        "cfm_output_bitwise_exact": true,
+        "rng_state_match": true,
+        "stock_seconds": 12.512828358000093,
+        "candidate_seconds": 11.032404425999971
+      },
+      {
+        "frames": 43,
+        "prompt_frames": 15,
+        "steps": 32,
+        "seed": 5003,
+        "velocity_pairs_exact": 64,
+        "projection_hits": 736,
+        "cfm_output_bitwise_exact": true,
+        "rng_state_match": true,
+        "stock_seconds": 16.310789247000002,
+        "candidate_seconds": 16.110821520999934
+      }
+    ],
+    "trained_cfm_tensors": 363,
+    "torch": "2.10.0+cpu",
+    "x_transformers": "2.34.1",
+    "threads": 2,
+    "cpu_only": true,
+    "synthetic": true,
+    "waveform": false
+  },
+  "bringup4": {
+    "rows": [
+      {
+        "frames": 24,
+        "prompt_frames": 9,
+        "steps": 4,
+        "seed": 2027,
+        "velocity_pairs_exact": 8,
+        "projection_hits": 92,
+        "cfm_output_bitwise_exact": true,
+        "rng_state_match": true,
+        "stock_seconds": 2.407902212999943,
+        "candidate_seconds": 2.3944669260000637
+      },
+      {
+        "frames": 43,
+        "prompt_frames": 15,
+        "steps": 4,
+        "seed": 5003,
+        "velocity_pairs_exact": 8,
+        "projection_hits": 92,
+        "cfm_output_bitwise_exact": true,
+        "rng_state_match": true,
+        "stock_seconds": 2.271217403000037,
+        "candidate_seconds": 2.093372651999971
+      }
+    ],
+    "trained_cfm_tensors": 363,
+    "torch": "2.10.0+cpu",
+    "x_transformers": "2.34.1",
+    "threads": 2,
+    "cpu_only": true,
+    "synthetic": true,
+    "waveform": false
+  }
+}
