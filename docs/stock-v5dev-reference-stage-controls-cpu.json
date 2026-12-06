@@ -1,0 +1,114 @@
+{
+  "source_commit": "6a56c693af6f18245a70dd9008fdce17114d3125",
+  "trace": [
+    {
+      "stock_first": false,
+      "mkldnn": true,
+      "rng_equal": true,
+      "order_count": 24,
+      "mismatches": [],
+      "cold_vs_stock_fp32_equal": true
+    },
+    {
+      "stock_first": false,
+      "mkldnn": true,
+      "rng_equal": true,
+      "order_count": 24,
+      "mismatches": [],
+      "cold_vs_stock_fp32_equal": true
+    },
+    {
+      "stock_first": false,
+      "mkldnn": false,
+      "rng_equal": true,
+      "order_count": 24,
+      "mismatches": [],
+      "cold_vs_stock_fp32_equal": true
+    },
+    {
+      "stock_first": true,
+      "mkldnn": true,
+      "rng_equal": true,
+      "order_count": 24,
+      "mismatches": [],
+      "cold_vs_stock_fp32_equal": true
+    }
+  ],
+  "layout": {
+    "torch": "2.10.0+cpu",
+    "threads": 2,
+    "mkldnn_enabled": true,
+    "cpu_rng_unchanged": true,
+    "direct_repeat_bit_mismatches": 0,
+    "offset_sweep": [
+      {
+        "offset_elements": 0,
+        "input_mod_64": 0,
+        "speaker_bit_mismatches": 0,
+        "speaker_finite_max_abs_delta": 0
+      },
+      {
+        "offset_elements": 1,
+        "input_mod_64": 4,
+        "speaker_bit_mismatches": 0,
+        "speaker_finite_max_abs_delta": 0
+      },
+      {
+        "offset_elements": 2,
+        "input_mod_64": 8,
+        "speaker_bit_mismatches": 0,
+        "speaker_finite_max_abs_delta": 0
+      },
+      {
+        "offset_elements": 4,
+        "input_mod_64": 16,
+        "speaker_bit_mismatches": 0,
+        "speaker_finite_max_abs_delta": 0
+      },
+      {
+        "offset_elements": 8,
+        "input_mod_64": 32,
+        "speaker_bit_mismatches": 0,
+        "speaker_finite_max_abs_delta": 0
+      },
+      {
+        "offset_elements": 12,
+        "input_mod_64": 48,
+        "speaker_bit_mismatches": 0,
+        "speaker_finite_max_abs_delta": 0
+      },
+      {
+        "offset_elements": 15,
+        "input_mod_64": 60,
+        "speaker_bit_mismatches": 0,
+        "speaker_finite_max_abs_delta": 0
+      },
+      {
+        "offset_elements": 16,
+        "input_mod_64": 0,
+        "speaker_bit_mismatches": 0,
+        "speaker_finite_max_abs_delta": 0
+      },
+      {
+        "offset_elements": 32,
+        "input_mod_64": 0,
+        "speaker_bit_mismatches": 0,
+        "speaker_finite_max_abs_delta": 0
+      },
+      {
+        "offset_elements": 64,
+        "input_mod_64": 0,
+        "speaker_bit_mismatches": 0,
+        "speaker_finite_max_abs_delta": 0
+      },
+      {
+        "offset_elements": 128,
+        "input_mod_64": 0,
+        "speaker_bit_mismatches": 0,
+        "speaker_finite_max_abs_delta": 0
+      }
+    ]
+  },
+  "known_mismatch_closed": false,
+  "full_pcm_verified": false
+}
