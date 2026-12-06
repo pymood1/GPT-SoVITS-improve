@@ -29,3 +29,7 @@ CPU-only [workflow 47615870299](https://github.com/pymood1/GPT-SoVITS-improve/ac
 ## V17 and V19 combined overlap
 
 The [CPU-only workflow 47618474571](https://github.com/pymood1/GPT-SoVITS-improve/actions/runs/47618474571) matched 18 of 18 distinct archived PCM digests against the pinned source, excluding six historical test speakers and known text/PCM duplicates. Only four valid bundles remain, less than the six-speaker minimum. Zeroth can still serve as a limited regression set but cannot be the proposed generalization panel by itself. No tuning or upstream training provenance has been certified. [Sanitized counts](s1-zeroth-v53-v19-overlap.json).
+
+## Known replay and solver history
+
+[CPU-only workflow 47625871260](https://github.com/pymood1/GPT-SoVITS-improve/actions/runs/47625871260) verified the manifests for V17 Korean replay training and V24 solver evaluation. On rows surviving the V17/V19 test exclusions, V17 replay still shared **five normalized transcripts**, despite no shared speaker or exact decoded audio. V24 had no measured overlap on these rows. Blocking both additional sources left four feasible bundles: fewer texts but the same remaining speaker count. This is why speaker-only exclusion is insufficient. The dataset remains a limited regression source, not a locked generalization panel. [Aggregate provenance record](s1-zeroth-known-provenance.json).
