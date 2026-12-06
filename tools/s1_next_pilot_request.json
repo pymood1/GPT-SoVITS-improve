@@ -1,5 +1,6 @@
 {
-  "code_sha": "505dc8ec24160d5e2008f938f1bd3d8d62103313",
-  "profile": "public-fleurs-ko-observe",
-  "source_kernel": "pymood1/gpt-sovits-s1-next-47606392985"
+  "code_sha": "6ea01af9829a681409d2cbcfd5549eb8dc419566",
+  "profile": "public-fleurs-ko-recover",
+  "source_kernel": "pymood1/gpt-sovits-s1-next-47606392985",
+  "expected_result_sha": "327877fec3e0e3aceb52b39ab84c24f6b0b13221"
 }
