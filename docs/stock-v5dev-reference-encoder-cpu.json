@@ -1,0 +1,158 @@
+{
+  "source_commit": "aaf02e84cebb65b538871aa24044b0df92281a5b",
+  "weights": "synthetic seeded constructor and codebook",
+  "replicates": [
+    {
+      "torch": "2.10.0+cpu",
+      "threads": 2,
+      "scope": "native S2 reference/target encoders, random weights, synthetic tensors, CPU",
+      "cases": [
+        {
+          "synthetic_reference_seconds": 3,
+          "reference_repeats": 6,
+          "identical_reference_pairs": 6,
+          "identical_target_feature_pairs": 3,
+          "cpu_rng_unchanged": true,
+          "input_unchanged": true,
+          "median_reference_ms": 112.77522250009042,
+          "change_seen_in_feature_and_speaker": {
+            "codes": [
+              true,
+              false
+            ],
+            "phones": [
+              true,
+              false
+            ],
+            "spectrum": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "synthetic_reference_seconds": 6,
+          "reference_repeats": 6,
+          "identical_reference_pairs": 6,
+          "identical_target_feature_pairs": 3,
+          "cpu_rng_unchanged": true,
+          "input_unchanged": true,
+          "median_reference_ms": 198.89554799999587,
+          "change_seen_in_feature_and_speaker": {
+            "codes": [
+              true,
+              false
+            ],
+            "phones": [
+              true,
+              false
+            ],
+            "spectrum": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "synthetic_reference_seconds": 10,
+          "reference_repeats": 6,
+          "identical_reference_pairs": 6,
+          "identical_target_feature_pairs": 3,
+          "cpu_rng_unchanged": true,
+          "input_unchanged": true,
+          "median_reference_ms": 326.8168889999288,
+          "change_seen_in_feature_and_speaker": {
+            "codes": [
+              true,
+              false
+            ],
+            "phones": [
+              true,
+              false
+            ],
+            "spectrum": [
+              true,
+              true
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "torch": "2.10.0+cpu",
+      "threads": 2,
+      "scope": "native S2 reference/target encoders, random weights, synthetic tensors, CPU",
+      "cases": [
+        {
+          "synthetic_reference_seconds": 3,
+          "reference_repeats": 6,
+          "identical_reference_pairs": 6,
+          "identical_target_feature_pairs": 3,
+          "cpu_rng_unchanged": true,
+          "input_unchanged": true,
+          "median_reference_ms": 113.26543500001662,
+          "change_seen_in_feature_and_speaker": {
+            "codes": [
+              true,
+              false
+            ],
+            "phones": [
+              true,
+              false
+            ],
+            "spectrum": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "synthetic_reference_seconds": 6,
+          "reference_repeats": 6,
+          "identical_reference_pairs": 6,
+          "identical_target_feature_pairs": 3,
+          "cpu_rng_unchanged": true,
+          "input_unchanged": true,
+          "median_reference_ms": 272.538260000033,
+          "change_seen_in_feature_and_speaker": {
+            "codes": [
+              true,
+              false
+            ],
+            "phones": [
+              true,
+              false
+            ],
+            "spectrum": [
+              true,
+              true
+            ]
+          }
+        },
+        {
+          "synthetic_reference_seconds": 10,
+          "reference_repeats": 6,
+          "identical_reference_pairs": 6,
+          "identical_target_feature_pairs": 3,
+          "cpu_rng_unchanged": true,
+          "input_unchanged": true,
+          "median_reference_ms": 357.7057469999545,
+          "change_seen_in_feature_and_speaker": {
+            "codes": [
+              true,
+              false
+            ],
+            "phones": [
+              true,
+              false
+            ],
+            "spectrum": [
+              true,
+              true
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
