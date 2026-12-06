@@ -257,14 +257,20 @@ assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
         probe_path.write_bytes(probe_source.read_bytes())
         report["stage"] = "stock_probe"
         log = private / "stock-probe.log"
+        early = private / "stock-first-failure.json"
         exit_code = 0
         try:
             quiet([sys.executable, "-u", str(probe_path), "--root", str(root),
-                   "--ref", str(ref), "--prompt", prompt, "--text", TARGET_TEXT], "stock-probe", 420)
+                   "--ref", str(ref), "--prompt", prompt, "--text", TARGET_TEXT,
+                   "--failure-receipt", str(early)], "stock-probe", 420)
         except subprocess.CalledProcessError as exc:
             exit_code = exc.returncode
         except subprocess.TimeoutExpired:
             report["probe_failure"] = "stock_probe_timeout"
+            if early.is_file() and 0 < early.stat().st_size <= 4096:
+                receipt = validate_probe_receipt(json.loads(early.read_text()))
+                if receipt["status"] == "failed" and receipt["stage"] == "single_stock_render":
+                    report["stock_probe"] = receipt
             raise
         report["probe_exit_code"] = exit_code
         with log.open("rb") as src:

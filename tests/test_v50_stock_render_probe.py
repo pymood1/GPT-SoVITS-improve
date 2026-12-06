@@ -1,6 +1,12 @@
 import unittest
+from contextlib import redirect_stderr
+import io
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import traceback
 import numpy as np
-from tools.v50_stock_render_probe import Probe, fail_enum, hardware, inspect_output
+from tools.v50_stock_render_probe import Probe, fail_enum, hardware, inspect_output, render_with_primary_failure
 
 
 class FakeTorch:
@@ -26,6 +32,40 @@ class ProbeTests(unittest.TestCase):
         self.assertEqual(p.report["last_passed_stage"], "checkpoint_integrity")
         self.assertTrue(p.report["stock_only"])
         self.assertFalse(p.report["benchmark"])
+
+    def test_reports_primary_before_recovery_fails(self):
+        p = Probe()
+        p.step("reference_audio", lambda: None)
+        p.report["stage"] = "single_stock_render"
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "receipt.json"
+
+            def run():
+                try:
+                    raise ModuleNotFoundError("/private/synthesis")
+                except ModuleNotFoundError:
+                    traceback.print_exc()
+                    self.assertEqual(json.loads(path.read_text())["failure_kind"], "import_error")
+                    yield 16000, np.zeros(8, dtype=np.int16)
+                    raise FileNotFoundError("/private/reload")
+
+            original = traceback.print_exc
+            with redirect_stderr(io.StringIO()), self.assertRaises(FileNotFoundError):
+                render_with_primary_failure(run, p, path, expected_module=__name__)
+            self.assertIs(traceback.print_exc, original)
+            stored = json.loads(path.read_text())
+            self.assertEqual(stored["last_passed_stage"], "reference_audio")
+            self.assertEqual(stored["failure_kind"], "import_error")
+            self.assertNotIn("/private", path.read_text())
+
+    def test_valid_render_does_not_create_failure_receipt(self):
+        p = Probe()
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "receipt.json"
+            output = render_with_primary_failure(
+                lambda: iter([(48000, np.ones(3, dtype=np.int16))]), p, path)
+            self.assertEqual(inspect_output(np, output), 3)
+            self.assertFalse(path.exists())
 
     def test_strict_pcm_gate(self):
         good = (48000, np.array([0, -2, 4], dtype=np.int16))

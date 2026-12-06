@@ -6,6 +6,9 @@ import os
 from pathlib import Path
 import shutil
 import sys
+import threading
+import traceback
+from unittest.mock import patch
 from tempfile import TemporaryDirectory
 
 PIN = "7074c439a2964c01abe8605eff19d818238015ad"
@@ -43,6 +46,33 @@ def fail_enum(error):
     return "runtime_error"
 
 
+def render_with_primary_failure(factory, probe, receipt_path=None,
+                                expected_module="GPT_SoVITS.TTS_infer_pack.TTS"):
+    """Preserve only the original category before TTS.run enters recovery."""
+    owner = threading.get_ident()
+    original = traceback.print_exc
+
+    def capture(*args, **kwargs):
+        caller = sys._getframe(1)
+        error = sys.exc_info()[1]
+        if (threading.get_ident() == owner and error is not None
+                and caller.f_globals.get("__name__") == expected_module
+                and caller.f_code.co_name == "run"
+                and "failure_kind" not in probe.report):
+            probe.report["failure_kind"] = fail_enum(error)
+            if receipt_path is not None:
+                destination = receipt_path.with_suffix(receipt_path.suffix + ".tmp")
+                try:
+                    destination.write_text(json.dumps(probe.report, allow_nan=False) + "\n")
+                    os.replace(destination, receipt_path)
+                except OSError:
+                    pass  # Keep the original in memory if the sidecar cannot be written.
+        return original(*args, **kwargs)
+
+    with patch.object(traceback, "print_exc", capture):
+        return list(factory())
+
+
 def hardware(torch):
     if torch.cuda.device_count() != 1 or torch.cuda.get_device_name(0) not in T4_NAMES:
         raise ValueError("Expected one visible T4")
@@ -57,7 +87,7 @@ def inspect_output(np, out):
     return int(pcm.size)
 
 
-def run(probe, root, ref, prompt, text):
+def run(probe, root, ref, prompt, text, receipt_path=None):
     from subprocess import check_output
     if check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip() != PIN:
         raise ValueError("Expected exact pinned runtime checkout")
@@ -100,16 +130,18 @@ def run(probe, root, ref, prompt, text):
             probe.step("reference_audio", lambda: engine.set_ref_audio(str(ref)))
 
         def render():
-            return list(engine.run(dict(
+            return engine.run(dict(
                 ref_audio_path=str(ref), prompt_text=prompt, prompt_lang="all_ko",
                 text=text, text_lang="all_ko", seed=2027,
                 batch_size=1, parallel_infer=False, use_cuda_graph=False,
                 use_flash_attention=False, sample_steps=32, cfg_rate=1.30,
                 text_split_method="cut0", split_bucket=False, return_fragment=False,
                 streaming_mode=False, cache_dit_mode="off",
-            )))
+            ))
 
-        out = probe.step("single_stock_render", render)
+        out = probe.step("single_stock_render", lambda: render_with_primary_failure(render, probe, receipt_path))
+        if "failure_kind" in probe.report:
+            raise RuntimeError("Original stock render threw before recovery")
         samples = probe.step("native_pcm_validation", lambda: inspect_output(np, out))
         probe.report.update(status="completed", stage="finished", native_sample_count=samples)
 
@@ -120,6 +152,7 @@ def main():
     parser.add_argument("--ref", required=True, type=Path)
     parser.add_argument("--prompt", required=True)
     parser.add_argument("--text", required=True)
+    parser.add_argument("--failure-receipt", type=Path)
     args = parser.parse_args()
     probe = Probe()
     try:
@@ -133,9 +166,9 @@ def main():
         os.environ.update(GSV_DBCACHE="off", GSV_EXACT_REF_MEL_CACHE="0")
         # Only emit gate names, allowlisted failure kinds, and a sample count.
         with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
-            run(probe, root, ref, args.prompt, args.text)
+            run(probe, root, ref, args.prompt, args.text, args.failure_receipt)
     except Exception as exc:
-        probe.report["failure_kind"] = fail_enum(exc)
+        probe.report.setdefault("failure_kind", fail_enum(exc))
     print(json.dumps(probe.report, allow_nan=False))
     return 0 if probe.report["status"] == "completed" else 2
 
