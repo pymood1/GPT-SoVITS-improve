@@ -1,0 +1,127 @@
+{
+  "workflow_run": 47649832251,
+  "job_id": 146083124160,
+  "request_sha": "bfdc6750438387876c6499c20fc7605c843ed2bd",
+  "code_sha": "4d4e99adf70dd52b073faee193dec4405d1505cd",
+  "host_gpu_count": 2,
+  "host_t4_count": 2,
+  "license": "CC-BY-4.0",
+  "logical_gpu_count": 1,
+  "probe_exit_code": 0,
+  "profile": "public-ko-stock-v5dev-stage-probe",
+  "seconds": 564.722,
+  "source_attribution": "Zeroth Project, OpenSLR SLR40",
+  "source_dataset": "kresnik/zeroth_korean",
+  "source_revision": "1fe937899f828af822293d05e086200946088bdf",
+  "speed_code_sha": "7074c439a2964c01abe8605eff19d818238015ad",
+  "stage": "finished",
+  "status": "completed",
+  "stock_stage_profile": {
+    "last_passed_stage": "stage_profile",
+    "profile_only": true,
+    "stage": "finished",
+    "stage_profiles": {
+      "medium": {
+        "max_abs_delta_ms": 354.8120775000716,
+        "profile": {
+          "cuda_interval_ms": 27662.5234375,
+          "stages": {
+            "pcm_postprocess": {
+              "calls": 1,
+              "cuda_interval_ms": 1.600928008556366,
+              "host_interval_ms": 468.1976640000016
+            },
+            "reference_mel": {
+              "calls": 1,
+              "cuda_interval_ms": 0.6605920195579529,
+              "host_interval_ms": 9.38692799996943
+            },
+            "s1_semantic": {
+              "calls": 1,
+              "cuda_interval_ms": 2022.66845703125,
+              "host_interval_ms": 2022.5648634999516
+            },
+            "s2_conditioning": {
+              "calls": 2,
+              "cuda_interval_ms": 78.47267150878906,
+              "host_interval_ms": 60.17334000000574
+            },
+            "s2_diffusion": {
+              "calls": 1,
+              "cuda_interval_ms": 24609.2978515625,
+              "host_interval_ms": 24470.13970949996
+            },
+            "text_frontend": {
+              "calls": 1,
+              "cuda_interval_ms": 25.361136436462402,
+              "host_interval_ms": 25.30609899997671
+            },
+            "vocoder": {
+              "calls": 1,
+              "cuda_interval_ms": 371.51356506347656,
+              "host_interval_ms": 52.24465550003288
+            }
+          },
+          "wall_ms": 27662.331922500016
+        },
+        "profile_delta_ms": -135.58119074997558,
+        "profile_pcm_exact": 2,
+        "stage_timing_usable": true,
+        "stock_repeat_exact": 2,
+        "stock_wall_ms": 27798.783842249977
+      },
+      "short": {
+        "max_abs_delta_ms": 873.5790204999885,
+        "profile": {
+          "cuda_interval_ms": 12108.31982421875,
+          "stages": {
+            "pcm_postprocess": {
+              "calls": 1,
+              "cuda_interval_ms": 0.8545759916305542,
+              "host_interval_ms": 268.88548250002486
+            },
+            "reference_mel": {
+              "calls": 1,
+              "cuda_interval_ms": 0.7301760017871857,
+              "host_interval_ms": 9.707294499975205
+            },
+            "s1_semantic": {
+              "calls": 1,
+              "cuda_interval_ms": 861.7422790527344,
+              "host_interval_ms": 861.6538779999985
+            },
+            "s2_conditioning": {
+              "calls": 2,
+              "cuda_interval_ms": 74.05484962463379,
+              "host_interval_ms": 60.37125899999296
+            },
+            "s2_diffusion": {
+              "calls": 1,
+              "cuda_interval_ms": 10409.02880859375,
+              "host_interval_ms": 10280.846290999989
+            },
+            "text_frontend": {
+              "calls": 1,
+              "cuda_interval_ms": 23.84734344482422,
+              "host_interval_ms": 23.797463500017102
+            },
+            "vocoder": {
+              "calls": 1,
+              "cuda_interval_ms": 184.44287872314453,
+              "host_interval_ms": 47.88837950002289
+            }
+          },
+          "wall_ms": 12108.301662500025
+        },
+        "profile_delta_ms": -479.03370274998724,
+        "profile_pcm_exact": 2,
+        "stage_timing_usable": true,
+        "stock_repeat_exact": 2,
+        "stock_wall_ms": 12588.759525750007
+      }
+    },
+    "status": "completed",
+    "stock_only": true
+  },
+  "training_performed": false
+}
