@@ -1,0 +1,30 @@
+{
+  "source_commit": "7f4be8886b252c0a24286d80d9f6c4d8d936c996",
+  "scope": "CPU synthetic weights, no audio generation",
+  "torch": "2.10.0+cpu",
+  "cases": {
+    "cold": "miss",
+    "stable repeat": "hit",
+    "defensive output clone": "hit",
+    "after output contamination": "hit",
+    "equal bytes, different reference tensor": "miss",
+    "in-place reference edit": "miss",
+    "back to original reference": "miss",
+    "in-place code edit": "miss",
+    "in-place phone edit": "miss",
+    "in-place codebook edit": "miss",
+    "in-place weight update": "miss",
+    "stable after mutation": "hit",
+    "child dropout training": "miss",
+    "eval after training bypass": "miss",
+    "autocast bypass": "miss",
+    "restore FP32 after autocast": "miss",
+    "unversioned inference tensor": "miss",
+    "no reuse after unversioned tensor": "miss",
+    "new model": "miss",
+    "new model warm": "hit",
+    "explicit invalidation": "miss"
+  },
+  "warm_hit_median_ms": 1.479387,
+  "warm_exact_pairs": 12
+}
