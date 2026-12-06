@@ -81,14 +81,22 @@ jobs:
           r=json.loads(Path(sys.argv[1]).read_text())
           req=json.loads(Path("tools/s1_next_pilot_request.json").read_text())
           assert r["code_sha"]==req["expected_result_sha"] and r["status"]=="completed"
-          if req["profile"] in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover","public-ko-v39-seoul-feasibility-recover","public-ko-v45-seoul-polarity-recover","public-ko-v47-listen-audit-recover","public-ko-v48-local-pitch-recover","public-ko-v49-guarded-pitch-recover","public-ko-v51-neutral-pitch-recover","public-ko-v52-voiced-neutral-recover"):
+          if req["profile"] in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover","public-ko-v39-seoul-feasibility-recover","public-ko-v45-seoul-polarity-recover","public-ko-v47-listen-audit-recover","public-ko-v48-local-pitch-recover","public-ko-v49-guarded-pitch-recover","public-ko-v51-neutral-pitch-recover","public-ko-v52-voiced-neutral-recover","public-ko-v53-zeroth-panel-recover"):
               Path(sys.argv[1]).unlink()
           else:
               print("S1_NEXT_RESULT_BEGIN")
               print(json.dumps(r,indent=2))
               print("S1_NEXT_RESULT_END")
           PY
-          if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v52-voiced-neutral-recover")'; then
+          if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v53-zeroth-panel-recover")'; then
+            python -m pip install --disable-pip-version-check pyarrow soundfile huggingface_hub
+            python -m unittest discover -s tests -p 'test_s1_v53_panel_recovery.py'
+            private=$(mktemp -d "$RUNNER_TEMP/v53-panel.XXXX")
+            trap 'rm -rf "$private"' EXIT
+            KAGGLEHUB_CACHE="$private/kaggle" HF_HOME="$private/hf" timeout 240 python -m tools.s1_v53_panel_recovery "$private" > "$private/v53-panel-preflight.json"
+            mv "$private/v53-panel-preflight.json" "$RUNNER_TEMP/observe/"
+            cat "$RUNNER_TEMP/observe/v53-panel-preflight.json"
+          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v52-voiced-neutral-recover")'; then
             python -m pip install --disable-pip-version-check numpy scipy
             export OPENBLAS_NUM_THREADS=1
             python -m unittest discover -s tests -p 'test_s1_pitch_*.py'
@@ -356,6 +364,7 @@ jobs:
             ${{ runner.temp }}/observe/v49-guarded-pitch.json
             ${{ runner.temp }}/observe/v51-neutral-pitch.json
             ${{ runner.temp }}/observe/v52-neutral-pitch.json
+            ${{ runner.temp }}/observe/v53-panel-preflight.json
           if-no-files-found: ignore
           retention-days: 14
   pilot:
