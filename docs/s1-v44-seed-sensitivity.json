@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "original_run": 47358808413,
+  "original_code_sha": "a26a9991b39b33956073ffba274ba78b15cbef62",
+  "original_artifact": 15866669133,
+  "seed_count": 10,
+  "case_count": 4,
+  "retained_cases_reused": true,
+  "not_confidence_intervals": true,
+  "models": {
+    "whisper": {
+      "v1_minus_stock_pp": 0.4651,
+      "one_seed_omitted_range_pp": [
+        0,
+        0.7752
+      ],
+      "two_seeds_omitted_range_pp": [
+        -0.5814,
+        1.1628
+      ],
+      "paired_clip_counts": {
+        "v1_improved": 5,
+        "tie": 29,
+        "v1_worse": 6
+      },
+      "seed_sign_counts": {
+        "v1_improved": 3,
+        "tie": 4,
+        "v1_worse": 3
+      },
+      "worst_seed_p90": {
+        "stock": 0.44000000000000006,
+        "v1": 0.44000000000000006
+      },
+      "raw_control_cer": 0.13953488372093023
+    },
+    "xlsr": {
+      "v1_minus_stock_pp": -2.3256,
+      "one_seed_omitted_range_pp": [
+        -3.3592,
+        -1.0336
+      ],
+      "two_seeds_omitted_range_pp": [
+        -4.6512,
+        0.5814
+      ],
+      "paired_clip_counts": {
+        "v1_improved": 20,
+        "tie": 8,
+        "v1_worse": 12
+      },
+      "seed_sign_counts": {
+        "v1_improved": 5,
+        "tie": 0,
+        "v1_worse": 5
+      },
+      "worst_seed_p90": {
+        "stock": 0.8233333333333334,
+        "v1": 0.8800000000000001
+      },
+      "raw_control_cer": 0.37209302325581395
+    }
+  }
+}
