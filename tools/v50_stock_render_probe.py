@@ -87,6 +87,15 @@ def inspect_output(np, out):
     return int(pcm.size)
 
 
+def load_stock_config(config_type, source, destination):
+    # Native TTS_Config accepts str or dict, not a pathlib.Path.
+    copied = shutil.copyfile(source, destination)
+    cfg = config_type(os.fspath(copied))
+    if str(cfg.device).split(":")[0] != "cuda" or cfg.is_half or cfg.version != "v5dev":
+        raise ValueError("Expected stock FP32 configuration")
+    return cfg
+
+
 def run(probe, root, ref, prompt, text, receipt_path=None):
     from subprocess import check_output
     if check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip() != PIN:
@@ -110,14 +119,8 @@ def run(probe, root, ref, prompt, text, receipt_path=None):
     np, torch, TTS, TTS_Config = probe.step("runtime_import", load_imports)
     probe.step("single_visible_t4", lambda: hardware(torch))
     with TemporaryDirectory(prefix="stock-v5dev-smoke-") as folder:
-        def load_config():
-            yaml = shutil.copyfile(root / config_file, Path(folder) / "tts.yaml")
-            cfg = TTS_Config(yaml)
-            if str(cfg.device).split(":")[0] != "cuda" or cfg.is_half or cfg.version != "v5dev":
-                raise ValueError("Expected stock FP32 configuration")
-            return cfg
-
-        cfg = probe.step("config", load_config)
+        cfg = probe.step("config", lambda: load_stock_config(
+            TTS_Config, root / config_file, Path(folder) / "tts.yaml"))
 
         def load_engine():
             obj = TTS(cfg)

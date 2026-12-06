@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import traceback
 import numpy as np
-from tools.v50_stock_render_probe import Probe, fail_enum, hardware, inspect_output, render_with_primary_failure
+from tools.v50_stock_render_probe import Probe, fail_enum, hardware, inspect_output, load_stock_config, render_with_primary_failure
 
 
 class FakeTorch:
@@ -75,6 +75,28 @@ class ProbeTests(unittest.TestCase):
                     [(48000, good[1].astype(np.float32))]):
             with self.subTest(out=out), self.assertRaises(ValueError):
                 inspect_output(np, out)
+
+    def test_config_constructor_gets_string_and_unchanged_yaml(self):
+        from types import SimpleNamespace
+
+        with TemporaryDirectory() as directory:
+            src = Path(directory) / "stock.yaml"
+            src.write_bytes(b"custom:\n  version: v5dev\n  device: cuda\n  is_half: false\n")
+            dst = Path(directory) / "scratch.yaml"
+
+            def constructor(path):
+                self.assertIsInstance(path, str)
+                self.assertEqual(Path(path), dst)
+                self.assertEqual(Path(path).read_bytes(), src.read_bytes())
+                return SimpleNamespace(device="cuda", is_half=False, version="v5dev")
+
+            self.assertEqual(load_stock_config(constructor, src, dst).version, "v5dev")
+            for device, half, version in (("cpu", False, "v5dev"),
+                                           ("cuda", True, "v5dev"),
+                                           ("cuda", False, "v5turbo")):
+                with self.subTest(device=device, half=half, version=version), self.assertRaises(ValueError):
+                    load_stock_config(lambda _: SimpleNamespace(
+                        device=device, is_half=half, version=version), src, dst)
 
     def test_hardware_and_allowlist(self):
         hardware(FakeTorch)
