@@ -47,11 +47,15 @@ def main():
                               repo_type="dataset", revision=REV)
     result = subprocess.check_output(
         [sys.executable, "-m", "tools.s1_zeroth_heldout_preflight", parquet,
-         "--expect-sha256", PARQUET_SHA, "--prior-manifest", str(local)],
+         "--expect-sha256", PARQUET_SHA, "--prior-manifest", str(local), "--decode-pcm"],
         text=True, timeout=120)
     summary = json.loads(result)
     if summary["prior_manifests_checked"] != 1 or summary["excluded_speaker_count"] != 2:
         raise ValueError("Historical exclusion did not happen")
+    if summary["historical_pcm_hashes_checked"] == 0:
+        raise ValueError("Decoded history exclusion was not exercised")
+    if summary["historical_pcm_hashes_found_in_source"] != summary["historical_pcm_hashes_checked"]:
+        raise ValueError("Archived audio hashes do not match the pinned PCM inventory")
     summary.update(history_guard="V17 ko_guard only", candidate_training_disjointness_verified=False)
     print(json.dumps(summary, indent=2, allow_nan=False))
 

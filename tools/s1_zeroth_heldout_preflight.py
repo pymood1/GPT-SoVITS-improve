@@ -27,7 +27,7 @@ def canonical_pcm(np, wave, rate):
     return hashlib.sha256(normalized.tobytes()).hexdigest(), None
 
 
-def read_inventory(path, *, decode_pcm=False):
+def read_inventory(path, *, decode_pcm=False, prior_pcm=frozenset()):
     import pyarrow.parquet as pq
     import numpy as np
     import soundfile as sf
@@ -36,6 +36,7 @@ def read_inventory(path, *, decode_pcm=False):
     groups = defaultdict(list)
     reason = Counter()
     ids = set()
+    matched_prior = set()
     for batch in tab.iter_batches(batch_size=12, columns=["id", "speaker_id", "text", "audio"]):
         for row in batch.to_pylist():
             key = str(row["id"])
@@ -60,17 +61,23 @@ def read_inventory(path, *, decode_pcm=False):
             if 8 <= seconds <= 18 and len(t) >= 50:
                 roles.add("long_target")
             group = groups[str(row["speaker_id"])]
-            if not roles:
+            if not roles and not prior_pcm:
                 continue
             digest = hashlib.sha256(wav).hexdigest()
             if decode_pcm:
                 samples, rate = sf.read(io.BytesIO(wav), dtype="float32")
+                if prior_pcm and rate == 16000 and samples.ndim == 1:
+                    probe = hashlib.sha256(np.ascontiguousarray(samples, dtype="<f4").tobytes()).hexdigest()
+                    if probe in prior_pcm:
+                        matched_prior.add(probe)
+                if not roles:
+                    continue
                 digest, rejected = canonical_pcm(np, samples, rate)
                 if rejected:
                     reason[rejected] += 1
                     continue
             group.append((key, t, digest, roles))
-    return groups, reason, len(ids)
+    return groups, reason, len(ids), len(matched_prior)
 
 
 def select(groups, blocked_speakers=frozenset(), blocked_text=frozenset(), blocked_pcm=frozenset()):
@@ -134,7 +141,7 @@ def main():
                         p.error("Expected canonical decoded float32 hash for every historical row")
                     prior_pcm.add(digest)
         checked += 1
-    groups, reason, nrows = read_inventory(args.test_parquet, decode_pcm=args.decode_pcm)
+    groups, reason, nrows, matches = read_inventory(args.test_parquet, decode_pcm=args.decode_pcm, prior_pcm=prior_pcm)
     planned, pools = select(groups, blocked, prior_text, prior_pcm)
     # Stress potential historical overlap without asserting which speakers were used.
     stress = [select(groups, blocked | set(pair), prior_text, prior_pcm)[0]
@@ -147,6 +154,7 @@ def main():
                           "combinations":len(stress), "min":min(stress, default=None),
                           "max":max(stress, default=None)},
                       "panel_locked":False, "historical_pcm_hashes_checked":len(prior_pcm),
+                      "historical_pcm_hashes_found_in_source":matches,
                       "scope": ("decoded PCM, clipping and transcript-dedup preflight" if args.decode_pcm
                                 else "header and transcript-dedup preflight only")}, indent=2))
 
