@@ -1,0 +1,7 @@
+# Korean human-audio scoring controls
+
+On the same 24 unmodified human recordings, [Whisper Base CPU int8](https://huggingface.co/Systran/faster-whisper-base/tree/a80717a3a48b1b28aa687bca146cb7301feae1b1) scored **19.28%** spoken-reference micro CER (117/607), and [XLS-R Korean CPU FP32](https://huggingface.co/w11wo/wav2vec2-xls-r-300m-korean/tree/f4fca3a9fab96ebfa2e21d03979220bbdd156f5f) scored **26.52%** (161/607). Both produced all 24 outputs without blanks. The written reference added exactly one edit per recognizer on this subset (both 0.165 percentage points). Short and long strata are reported separately in the [aggregate](s1-common-voice-asr-controls.json).
+
+The clips were fixed by hash before recognition, 12 at 3–<8 seconds and 12 at 8–18 seconds. Use both recognizers on every matched candidate/baseline clip and compare deltas within a recognizer, not absolute values between recognizers. The Base pilot is not the previous large-v3 release evaluator, and these control-specific values must not be subtracted as a universal noise floor. The control does not certify model-training independence, speaker separation, naturalness, or synthesis quality. No speaker labels, transcripts or audio are exported.
+
+Reproduce with `python -m tools.s1_common_voice_asr_controls <pinned-parquet> whisper_base` and `xlsr`, using the dataset pin documented in [reference audit](s1-common-voice-reference-drift.md), faster-whisper 1.2.1 and Transformers 4.57.6.
