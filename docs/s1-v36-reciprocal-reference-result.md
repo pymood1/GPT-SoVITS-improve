@@ -1,0 +1,18 @@
+# V36: reciprocal reference replication
+
+Decision: no intelligibility improvement replicated; no release, gain change, retraining, or bulk synthesis. Matching speaker identity still matters for voice similarity, and is held fixed in the next production-path diagnostic. This does not establish that cross-speaker references are preferable.
+
+[Actions 47223803593](https://github.com/pymood1/GPT-SoVITS-improve/actions/runs/47223803593), pilot job 144672746579, result artifact 15784318573. Request b3f6b3a6191231e1d3e44712ebca1e0ffe2c676e; executable b505a70e143a8b19bd0d6e84821fd4aada289477. Locked reciprocal manifest cd080ed8024b458a89b644c103856cb1371b43d97d89425b5b132b7c90a54025. Sixteen fresh targets in eight speaker-pair units, with both references reused across matched and crossed conditions in each unit. Within target, authentic oracle tokens, target phones, and seed were identical. No training. Both ASRs scored all three arms and agreed on all 180 reference characters.
+
+| ASR | Raw errors | Cross errors | Same errors | Cross → same p90 | Cross → same catastrophic count |
+|---|---:|---:|---:|---:|---:|
+| Whisper | 13 | 13 | 17 | 16.67% → 29.17% | 0 → 0 |
+| XLS-R | 40 | 63 | 67 | 75.71% → 63.33% | 5 → 8 |
+
+Micro CER cross → same: Whisper 7.22% → 9.44%; XLS-R 35.00% → 37.22%. Mean paired per-case CER delta +3.78 / +1.60 percentage points respectively. Both improved on one case; four cases changed in opposite directions; there were no cases with both worsening. Per reciprocal unit, same minus cross edit counts: Whisper [-1,-4,0,3,0,5,1,0]; XLS-R [0,6,1,3,-2,-2,-3,1]. Leave one entire unit out: Whisper −1 to +8 edits; XLS-R −2 to +7. Each aggregate sign reverses under one omission, not the same omission. Mean target-speaker cosine 0.59689 → 0.78668; not a naturalness measure. Reference×target interactions remain, and this oracle panel does not establish performance under native S1.
+
+## V37 next decision: reference choice within the same speaker
+
+First CPU-only feasibility, no rendering or outcome peeking. Check whether an independently locked Korean panel supports eight different speakers each with one target and at least two eligible same-speaker references. Keep pinned ASRs and hard exclusions for all prior audit targets/speakers and training overlap, exact decoded PCM de-duplication, transcript de-duplication, and corpus pinning. Try the pinned corpus first; report insufficiency instead of reducing exclusions. Predeclare one production-relevant competing reference selector per target: same-speaker stable hash-selected baseline versus higher target/reference phoneme-bigram coverage from an eligibility set within one second of baseline duration. Require substantial phonetic-coverage contrast before locking (initial threshold +0.10 absolute; report feasibility rather than retuning on quality outcomes). No reference uses the target transcript or its audio. Freeze eligibility, pairing, reference choices and seeds before waveform generation.
+
+If feasible, run the unchanged native v5dev path twice per target with only the conditioning reference changed and the target seed held fixed. Native S1 tokens may change because reference selection affects the full path; this is the intended test, unlike V36. For an exploratory result to justify a larger independent hold-out, require both ASRs' micro CER to improve, neither p90 nor catastrophic count to increase, speaker cosine not to decrease by more than 0.01, and the micro CER direction to remain favorable after dropping each speaker unit. Naturalness is still needed before promotion. No inference setting changes or GPU job simply from this design note.

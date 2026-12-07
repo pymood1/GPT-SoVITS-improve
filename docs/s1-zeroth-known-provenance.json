@@ -1,0 +1,50 @@
+{
+  "source_revision": "1fe937899f828af822293d05e086200946088bdf",
+  "parquet_sha256": "2f6382b902622ede1bf35e5a167a9b06b0f1b8c896e1947324b8b5180fca7502",
+  "rows": 457,
+  "source_speaker_count": 10,
+  "header_rejections": {},
+  "prior_manifests_checked": 2,
+  "excluded_speaker_count": 6,
+  "speakers_with_candidate_by_role": {
+    "reference": 4,
+    "short_target": 4,
+    "long_target": 4
+  },
+  "complete_candidate_bundles": 4,
+  "simulated_two_more_speakers_excluded": {
+    "combinations": 6,
+    "min": 2,
+    "max": 2
+  },
+  "panel_locked": false,
+  "historical_pcm_hashes_checked": 18,
+  "historical_pcm_hashes_found_in_source": 18,
+  "scope": "decoded PCM, clipping and transcript-dedup preflight",
+  "known_provenance_audit": {
+    "verified_known_sources": {
+      "V17 replay training": {
+        "archived_speakers": 8,
+        "archived_unique_transcripts": 32,
+        "archived_unique_pcm_hashes": 32,
+        "matching_remaining_speakers": 0,
+        "matching_remaining_transcripts": 5,
+        "matching_remaining_pcm_hashes": 0
+      },
+      "V24 solver evaluation": {
+        "archived_speakers": 8,
+        "archived_unique_transcripts": 24,
+        "archived_unique_pcm_hashes": 24,
+        "matching_remaining_speakers": 0,
+        "matching_remaining_transcripts": 0,
+        "matching_remaining_pcm_hashes": 0
+      }
+    },
+    "bundles_before_extra_exclusions": 4,
+    "bundles_after_extra_exclusions": 4
+  },
+  "history_guard": "V17 ko_guard and V19 ko test",
+  "candidate_training_disjointness_verified": false,
+  "actions_run_id": 47625871260,
+  "artifact_id": 15977134458
+}

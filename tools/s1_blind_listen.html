@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src blob:; connect-src 'none'; form-action 'none'">
+<title>TTS 잡음 A/B 듣기</title>
+<style>
+  body { margin:0 auto; padding:22px; max-width:640px; font:17px/1.55 system-ui,sans-serif; color:#e5e9f0; background:#17212c }
+  main { padding:0 0 28px } h1 { font-size:1.65rem } section { margin:22px 0; background:#233143; padding:16px; border-radius:10px }
+  button,input,select { font:inherit; max-width:100% } button,select { padding:.4em .65em; color:#152032; border:0; border-radius:6px }
+  button:not(:disabled) { cursor:pointer } audio { width:100%; margin:.35em 0 } .small { font-size:.9rem;color:#cbd3df }
+  :focus-visible { outline:3px solid #ffd078; outline-offset:3px } #notice { min-height:1.6em }
+</style>
+<main>
+<h1>같은 문장, 다른 합성</h1>
+<p>어느 모델인지 가리고 A/B를 들어요. 잡음이 들리면 재생을 멈추고 그 위치를 표시하세요. 안 들리면 ‘없음’을 누르세요.</p>
+<section aria-label="파일 추가">
+  <label for="files">같은 폴더의 비교 WAV를 한 번에 선택</label><br>
+  <input id="files" type="file" accept=".wav,audio/wav,audio/x-wav" multiple>
+  <p class="small">파일은 브라우저 안에서만 읽습니다. 원래 음량 그대로 재생하며, 업로드하지 않습니다.</p>
+  <p id="notice" role="status">파일 선택 전</p>
+</section>
+<section id="panel" hidden>
+  <p id="index"></p>
+  <label for="a">A</label><audio id="a" controls preload="metadata"></audio>
+  <button id="marka">A 위치 표시</button> <button id="cleara">A 잡음 없음</button>
+  <p id="ma" role="status"></p>
+  <label for="b">B</label><audio id="b" controls preload="metadata"></audio>
+  <button id="markb">B 위치 표시</button> <button id="clearb">B 잡음 없음</button>
+  <p id="mb" role="status"></p>
+  <p class="small">‘위치 표시’는 재생 위치를 초로 기록합니다. 여러 지점을 추가할 수 있습니다.</p>
+  <button id="prev">이전</button> <button id="next">다음</button>
+  <button id="save">관찰 기록 저장</button>
+</section>
+</main>
+<script>
+"use strict";
+// BEGIN pair logic
+function preparePairs(files, randomBit = () => crypto.getRandomValues(new Uint8Array(1))[0] & 1) {
+  const grouped = new Map();
+  for (const f of files) {
+    const m = /^ref(0[12])-text(0[1-4])-(teacher|round14)\.wav$/i.exec(f.name);
+    if (!m) continue;
+    if (!Number.isSafeInteger(f.size) || f.size < 45 || f.size > 2100000)
+      throw Error("지원하지 않는 크기의 비교 WAV가 있어요.");
+    const id = m[1]+m[2], arm = m[3].toLowerCase();
+    if (!grouped.has(id)) grouped.set(id,{});
+    const entry = grouped.get(id);
+    if (entry[arm]) throw Error("같은 이름의 WAV가 두 번 선택됐어요.");
+    entry[arm] = f;
+  }
+  if (!grouped.size) throw Error("이 실험에 맞는 이름의 WAV를 찾지 못했어요.");
+  return [...grouped].sort(([a],[b])=>a.localeCompare(b)).map(([id,entry])=>{
+    if (!entry.teacher || !entry.round14) throw Error("한쪽 WAV만 있는 문장이 있어요. 두 파일을 같이 고르세요.");
+    const arms = randomBit() ? ["teacher","round14"] : ["round14","teacher"];
+    return {id, sides:arms.map(arm=>({file:entry[arm],arm,marks:[],none:false}))};
+  });
+}
+function rowExport(pairs) {
+  return {schema:"gsv-listening-marks-v1",level:"unchanged",pairs:pairs.filter(p=>p.sides.some(
+    s=>s.none || s.marks.length)).map(p=>({case:p.id,arms:p.sides.map(s=>({
+      arm:s.arm,mark_seconds:s.marks,explicit_no_artifact:s.none
+    }))}))};
+}
+// END pair logic
+const $ = id => document.getElementById(id);
+const players=[$("a"),$("b")];
+let pairs=[], current=0, urls=[];
+function closeAudio() {
+  for(const a of players){a.pause();a.removeAttribute("src");a.load();}
+  for(const u of urls)URL.revokeObjectURL(u);
+  urls=[];
+}
+function labels() {
+  for(const [i,key] of ["ma","mb"].entries()){
+    const s=pairs[current].sides[i];
+    $(key).textContent=s.none?"잡음 없음으로 표시":s.marks.length?s.marks.map(x=>x.toFixed(2)+"초").join(", "):"아직 표시 없음";
+  }
+}
+function display() {
+  closeAudio();
+  if (!pairs.length){$("panel").hidden=true;return;}
+  $("panel").hidden=false;
+  $("index").textContent=(current+1)+" / "+pairs.length+"번째 비교";
+  for(const [i,s] of pairs[current].sides.entries()){
+    const u=URL.createObjectURL(s.file); urls.push(u); players[i].src=u;
+  }
+  $("prev").disabled=current===0;$("next").disabled=current===pairs.length-1;
+  labels();
+}
+$("files").addEventListener("change",()=>{
+  try {
+    pairs=preparePairs($("files").files);current=0;
+    $("notice").textContent=pairs.length+"쌍 준비 완료";
+  } catch(e) {
+    pairs=[];$("notice").textContent=e.message;
+  }
+  display();
+});
+for(const [i,key] of ["a","b"].entries()){
+  players[i].addEventListener("play",()=>players[1-i].pause());
+  $("mark"+key).addEventListener("click",()=>{
+    if (!pairs.length || !Number.isFinite(players[i].duration) || players[i].currentTime<.05) return;
+    const s=pairs[current].sides[i], stamp=Math.round(players[i].currentTime*100)/100;
+    s.none=false; if (!s.marks.includes(stamp)) s.marks.push(stamp); labels();
+  });
+  $("clear"+key).addEventListener("click",()=>{
+    if (!pairs.length)return;
+    const s=pairs[current].sides[i];s.marks=[];s.none=!s.none;labels();
+  });
+}
+$("prev").addEventListener("click",()=>{if(current>0){--current;display();}});
+$("next").addEventListener("click",()=>{if(current+1<pairs.length){++current;display();}});
+$("save").addEventListener("click",()=>{
+  const payload=rowExport(pairs);
+  if(!payload.pairs.length){$("notice").textContent="먼저 한 쌍 이상 표시하세요.";return;}
+  const u=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}));
+  const a=document.createElement("a");a.href=u;a.download="tts-listening-marks.json";a.click();
+  setTimeout(()=>URL.revokeObjectURL(u),1000);
+});
+window.addEventListener("pagehide",closeAudio);
+</script>
+</html>

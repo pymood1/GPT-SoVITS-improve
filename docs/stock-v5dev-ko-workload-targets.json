@@ -1,0 +1,78 @@
+{
+  "purpose": "synthetic text only for workload coverage; not real speaker diversity",
+  "model_language": "all_ko",
+  "targets": [
+    {
+      "id": "short-plain",
+      "target_length_bin": "short",
+      "stress": "plain",
+      "text": "작은 창문에 빗방울이 맺혔어요."
+    },
+    {
+      "id": "short-punctuation",
+      "target_length_bin": "short",
+      "stress": "punctuation",
+      "text": "잠깐만요! 이쪽 문이 열려 있나요?"
+    },
+    {
+      "id": "short-numeral",
+      "target_length_bin": "short",
+      "stress": "numeral",
+      "text": "오전 9시에 표를 2장 샀어요."
+    },
+    {
+      "id": "short-mixed",
+      "target_length_bin": "short",
+      "stress": "mixed",
+      "text": "USB 케이블을 가방에 넣었어요."
+    },
+    {
+      "id": "medium-plain",
+      "target_length_bin": "medium",
+      "stress": "plain",
+      "text": "낮은 담장을 돌아 나오니 볕이 드는 벤치가 보여서 가방을 내려놓고 잠시 앉았어요."
+    },
+    {
+      "id": "medium-punctuation",
+      "target_length_bin": "medium",
+      "stress": "punctuation",
+      "text": "봉투를 열었어요. 빈 종이만 들어 있길래, ‘주소가 맞나?’ 하고 겉면을 다시 살펴봤어요."
+    },
+    {
+      "id": "medium-numeral",
+      "target_length_bin": "medium",
+      "stress": "numeral",
+      "text": "기차는 오후 2시 35분에 출발하고, 다음 역까지 약 17분 동안 달린다고 안내했어요."
+    },
+    {
+      "id": "medium-mixed",
+      "target_length_bin": "medium",
+      "stress": "mixed",
+      "text": "PDF 파일을 열어 첫 페이지를 확인한 뒤, 원본은 SSD에 그대로 두고 복사본만 편집했어요."
+    },
+    {
+      "id": "long-plain",
+      "target_length_bin": "long",
+      "stress": "plain",
+      "text": "비가 그친 뒤 골목에 들어서니 오래된 빵집에서 고소한 냄새가 흘러나왔어요. 처마 아래 웅덩이를 피해 천천히 걸으면서 집에 가져갈 간식으로 무엇이 좋을지 한동안 생각했어요."
+    },
+    {
+      "id": "long-punctuation",
+      "target_length_bin": "long",
+      "stress": "punctuation",
+      "text": "상자를 내려놓고 손잡이를 찾았어요. ‘이쪽을 당기는 게 맞아?’ 하고 물으니 친구가 고개를 끄덕였어요. 그런데 뚜껑이 열리자마자 종이 꽃이 튀어나와서, 둘 다 한참 웃었어요."
+    },
+    {
+      "id": "long-numeral",
+      "target_length_bin": "long",
+      "stress": "numeral",
+      "text": "공방은 오전 10시 30분에 열고 오후 6시에 문을 닫습니다. 예약한 4명이 모두 도착하면 1층에서 재료를 나눠 드리고, 수업이 끝나는 90분 뒤에는 완성품을 가져갈 수 있어요."
+    },
+    {
+      "id": "long-mixed",
+      "target_length_bin": "long",
+      "stress": "mixed",
+      "text": "행사 영상은 MP4로 저장하고, 발표 자료는 PDF로 따로 내보냈어요. 댓글로 발견한 오타를 정리한 다음 USB에 복사본을 담았고, 원본은 수정 기록을 확인할 수 있도록 그대로 남겨 뒀어요."
+    }
+  ]
+}

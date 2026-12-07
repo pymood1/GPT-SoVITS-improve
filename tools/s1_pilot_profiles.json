@@ -1,0 +1,533 @@
+{
+  "public-en-ko-dual-track-v19": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_s2_dual_track_v19.py",
+    "timeout_seconds": 9000,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-en-ko-eos-root-cause-v15": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45940943141",
+    "launcher": "tools/kaggle_s1_eos_root_cause.py",
+    "timeout_seconds": 5400,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45915504105"
+    ],
+    "analysis": null
+  },
+  "public-en-ko-expanded-alignment-v17": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45948297170",
+    "launcher": "tools/kaggle_s1_expanded_alignment_pilot.py",
+    "timeout_seconds": 9000,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-en-ko-masked-v22": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_s2_masked_v22.py",
+    "timeout_seconds": 9000,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45990209360"
+    ],
+    "analysis": null
+  },
+  "public-en-ko-multi-v23": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_s2_multi_v23.py",
+    "timeout_seconds": 10000,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45990209360",
+      "pymood1/gpt-sovits-s1-next-46001023562"
+    ],
+    "analysis": null
+  },
+  "public-en-ko-multilingual-v20": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_s2_multilingual_v20.py",
+    "timeout_seconds": 9000,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45973236470"
+    ],
+    "analysis": null
+  },
+  "public-en-ko-v17-waveform-v18": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_v17_waveform_validation.py",
+    "timeout_seconds": 9000,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-en-ko-word-alignment-v21": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_s2_word_alignment_v21.py",
+    "timeout_seconds": 9000,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45979093677"
+    ],
+    "analysis": null
+  },
+  "public-en-s1-training-repair-v16": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45940943141",
+    "launcher": "tools/kaggle_s1_training_repair_pilot.py",
+    "timeout_seconds": 7200,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45915504105"
+    ],
+    "analysis": null
+  },
+  "public-fleurs-ko-acoustic-cfg-v2": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45849884407",
+    "launcher": "tools/kaggle_s1_s2_acoustic_cfg.py",
+    "timeout_seconds": 1500,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45840975381"
+    ],
+    "analysis": null
+  },
+  "public-fleurs-ko-acoustic-isolation-v1": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45840975381",
+    "launcher": "tools/kaggle_s1_s2_acoustic_isolation.py",
+    "timeout_seconds": 1800,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-fleurs-ko-acoustic-score-v3": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45858321277",
+    "launcher": "tools/kaggle_s1_s2_acoustic_score.py",
+    "timeout_seconds": 1500,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45840975381"
+    ],
+    "analysis": null
+  },
+  "public-fleurs-ko-acoustic-tail-v4": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45849884407",
+    "launcher": "tools/kaggle_s1_s2_acoustic_tail.py",
+    "timeout_seconds": 1800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45840975381"
+    ],
+    "analysis": null
+  },
+  "public-fleurs-ko-affine-rms-v14": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45760100606",
+    "launcher": "tools/kaggle_s1_affine_rms.py",
+    "timeout_seconds": 2700,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45815400064"
+    ],
+    "analysis": null
+  },
+  "public-fleurs-ko-convergence-v7": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45760100606",
+    "launcher": "tools/kaggle_s1_next_convergence.py",
+    "timeout_seconds": 9000,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-fleurs-ko-cross-version-v5": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45840975381",
+    "launcher": "tools/kaggle_s1_s2_cross_version.py",
+    "timeout_seconds": 2700,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-fleurs-ko-fullwidth-ffn-v12": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45760100606",
+    "launcher": "tools/kaggle_s1_fullwidth_ffn.py",
+    "timeout_seconds": 2700,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45812067222"
+    ],
+    "analysis": null
+  },
+  "public-fleurs-ko-joint-ffn-v11": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45760100606",
+    "launcher": "tools/kaggle_s1_joint_ffn.py",
+    "timeout_seconds": 2400,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45806410140"
+    ],
+    "analysis": null
+  },
+  "public-fleurs-ko-progressive-ffn-v9": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45760100606",
+    "launcher": "tools/kaggle_s1_progressive_ffn.py",
+    "timeout_seconds": 1500,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-fleurs-ko-progressive-stack-v10": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45760100606",
+    "launcher": "tools/kaggle_s1_progressive_stack.py",
+    "timeout_seconds": 2700,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45794687129"
+    ],
+    "analysis": null
+  },
+  "public-fleurs-ko-rms-listen-v15": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45834021558",
+    "launcher": "tools/kaggle_s1_rms_listen.py",
+    "timeout_seconds": 1800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45815400064",
+      "pymood1/gpt-sovits-s1-next-45828829274"
+    ],
+    "analysis": null
+  },
+  "public-fleurs-ko-rms-polish-v15": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45760100606",
+    "launcher": "tools/kaggle_s1_rms_polish.py",
+    "timeout_seconds": 2700,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45815400064",
+      "pymood1/gpt-sovits-s1-next-45828829274"
+    ],
+    "analysis": null
+  },
+  "public-fleurs-ko-stack-kv-v13": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45760100606",
+    "launcher": "tools/kaggle_s1_stack_kv.py",
+    "timeout_seconds": 2100,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45815400064"
+    ],
+    "analysis": null
+  },
+  "public-fleurs-ko-transfer-audit-v8": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45760100606",
+    "launcher": "tools/kaggle_s1_next_transfer_audit.py",
+    "timeout_seconds": 9000,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-ko-factorial-v24": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_s2_ko_factorial_v24.py",
+    "timeout_seconds": 10000,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45990209360",
+      "pymood1/gpt-sovits-s1-next-46006831134"
+    ],
+    "analysis": "screening"
+  },
+  "public-ko-factorial-v25": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_s2_ko_factorial_v24.py",
+    "timeout_seconds": 7200,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45990209360",
+      "pymood1/gpt-sovits-s1-next-46006831134",
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": "screening"
+  },
+  "public-ko-factorial-v26": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_s2_ko_factorial_v24.py",
+    "timeout_seconds": 7200,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-45990209360",
+      "pymood1/gpt-sovits-s1-next-46006831134",
+      "pymood1/gpt-sovits-s1-next-46107716436",
+      "pymood1/gpt-sovits-s1-next-46177409316"
+    ],
+    "analysis": "screening"
+  },
+  "public-ko-oracle-gain-v34": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591",
+    "launcher": "tools/kaggle_s1_paired_v33.py",
+    "timeout_seconds": 10800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46639424243",
+      "pymood1/gpt-sovits-s1-next-45952006429",
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-paired-v33": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591",
+    "launcher": "tools/kaggle_s1_paired_v33.py",
+    "timeout_seconds": 10800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46639424243",
+      "pymood1/gpt-sovits-s1-next-45952006429",
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-seoul-native-factorial-v39": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591",
+    "launcher": "tools/kaggle_s1_paired_v33.py",
+    "timeout_seconds": 10800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46639424243",
+      "pymood1/gpt-sovits-s1-next-45952006429",
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-seoul-native-export-v41": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591",
+    "launcher": "tools/kaggle_s1_paired_v33.py",
+    "timeout_seconds": 7200,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46639424243",
+      "pymood1/gpt-sovits-s1-next-45952006429",
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-seoul-reference-tag-v43": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591",
+    "launcher": "tools/kaggle_s1_paired_v33.py",
+    "timeout_seconds": 7200,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46639424243",
+      "pymood1/gpt-sovits-s1-next-45952006429",
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-seoul-release-v1-benchmark-v44": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591",
+    "launcher": "tools/kaggle_s1_paired_v33.py",
+    "timeout_seconds": 10800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46639424243",
+      "pymood1/gpt-sovits-s1-next-45952006429",
+      "pymood1/gpt-sovits-s1-next-46107716436",
+      "pymood1/gpt-sovits-research-45733209444"
+    ],
+    "analysis": null
+  },
+  "public-ko-native-boundary-factorial-v38": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591",
+    "launcher": "tools/kaggle_s1_paired_v33.py",
+    "timeout_seconds": 10800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46639424243",
+      "pymood1/gpt-sovits-s1-next-45952006429",
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-native-reference-overlap-v37": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591",
+    "launcher": "tools/kaggle_s1_paired_v33.py",
+    "timeout_seconds": 10800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46639424243",
+      "pymood1/gpt-sovits-s1-next-45952006429",
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-reference-reciprocal-v36": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591",
+    "launcher": "tools/kaggle_s1_paired_v33.py",
+    "timeout_seconds": 10800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46639424243",
+      "pymood1/gpt-sovits-s1-next-45952006429",
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-reference-speaker-v35": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591",
+    "launcher": "tools/kaggle_s1_paired_v33.py",
+    "timeout_seconds": 10800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46639424243",
+      "pymood1/gpt-sovits-s1-next-45952006429",
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-replay-v27": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_s2_ko_factorial_v24.py",
+    "timeout_seconds": 3600,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-screened-scale-v32": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591",
+    "launcher": "tools/kaggle_s1_screened_scale_v32.py",
+    "timeout_seconds": 10800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46639424243",
+      "pymood1/gpt-sovits-s1-next-45952006429",
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-stock-ab-v28": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_s2_ko_factorial_v24.py",
+    "timeout_seconds": 5400,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-synthetic-mixed-v30": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_synthetic_mixed_v30.py",
+    "timeout_seconds": 10800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-synthetic-preflight-v29": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_synthetic_preflight.py",
+    "timeout_seconds": 3600,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-synthetic-scale-v31": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_synthetic_scale_v31.py",
+    "timeout_seconds": 10800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46107716436",
+      "pymood1/gpt-sovits-s1-next-46582762591"
+    ],
+    "analysis": null
+  },
+  "public-ko-synthetic-scale-v31-retry": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_synthetic_scale_v31.py",
+    "timeout_seconds": 10800,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46107716436",
+      "pymood1/gpt-sovits-s1-next-46582762591",
+      "pymood1/gpt-sovits-s1-next-46604688078"
+    ],
+    "analysis": null
+  },
+  "public-vctk-en-batched-guidance-v13": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45925702174",
+    "launcher": "tools/kaggle_s1_s2_batched_guidance.py",
+    "timeout_seconds": 7200,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-vctk-en-eos-duration-v14": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45925702174",
+    "launcher": "tools/kaggle_s1_eos_duration_audit.py",
+    "timeout_seconds": 5400,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-vctk-en-multi-restoration-v12": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45924697066",
+    "launcher": "tools/kaggle_s1_multi_experiment_restoration.py",
+    "timeout_seconds": 5400,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-vctk-en-quality-curriculum-v9": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45919753036",
+    "launcher": "tools/kaggle_s1_s2_quality_curriculum.py",
+    "timeout_seconds": 5400,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-vctk-en-semantic-robustness-v10": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45921918936",
+    "launcher": "tools/kaggle_s1_semantic_robustness.py",
+    "timeout_seconds": 3600,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-vctk-en-solver-v8": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45917728836",
+    "launcher": "tools/kaggle_s1_s2_wideband_solver.py",
+    "timeout_seconds": 3600,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-vctk-en-token-aware-v11": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45923560566",
+    "launcher": "tools/kaggle_s1_token_aware_restoration.py",
+    "timeout_seconds": 3600,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-vctk-en-wideband-v7": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45915504105",
+    "launcher": "tools/kaggle_s1_s2_wideband.py",
+    "timeout_seconds": 3600,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-zeroth-ko-paired-s2-v6": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45913817545",
+    "launcher": "tools/kaggle_s1_s2_paired_real.py",
+    "timeout_seconds": 3000,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-ko-seoul-reference-polarity-v46": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-46582762591",
+    "launcher": "tools/kaggle_s1_paired_v33.py",
+    "timeout_seconds": 7200,
+    "extra_sources": [
+      "pymood1/gpt-sovits-s1-next-46639424243",
+      "pymood1/gpt-sovits-s1-next-45952006429",
+      "pymood1/gpt-sovits-s1-next-46107716436"
+    ],
+    "analysis": null
+  },
+  "public-ko-stock-v5dev-exact-v50": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_stock_v5dev_exact_v50.py",
+    "timeout_seconds": 3600,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-ko-stock-v5dev-one-render-probe": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_stock_v5dev_exact_v50.py",
+    "timeout_seconds": 3600,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-ko-stock-v5dev-stage-probe": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_stock_v5dev_exact_v50.py",
+    "timeout_seconds": 3600,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-ko-stock-v5dev-cfg-exact-probe": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_stock_v5dev_exact_v50.py",
+    "timeout_seconds": 3600,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-ko-stock-v5dev-sdpa-mask-operator": {
+    "source_kernel": null,
+    "launcher": "tools/kaggle_s1_sdpa_mask_operator.py",
+    "timeout_seconds": 300,
+    "extra_sources": [],
+    "analysis": null
+  },
+  "public-ko-stock-v5dev-sdpa-mask-native": {
+    "source_kernel": "pymood1/gpt-sovits-s1-next-45952006429",
+    "launcher": "tools/kaggle_s1_stock_v5dev_exact_v50.py",
+    "timeout_seconds": 3600,
+    "extra_sources": [],
+    "analysis": null
+  }
+}

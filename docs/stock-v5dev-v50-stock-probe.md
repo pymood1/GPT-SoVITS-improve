@@ -1,0 +1,7 @@
+# Isolating the failed stock v5dev comparison
+
+The third V50 worker reached the benchmark subprocess but exited without validated PCM or timing. Its output contains a general error category only. Do not re-run all six matched seeds before establishing that one unoptimized request works.
+
+The expected checksums in the pinned runner agree with the official model repository's file-content SHA-256 for [S1 v3](https://huggingface.co/lj1995/GPT-SoVITS/blob/main/s1v3.ckpt), [v5dev S2](https://huggingface.co/lj1995/GPT-SoVITS/blob/main/gsv-v5-pretrained/s2Gv5dev.pth), and the [native vocoder](https://huggingface.co/lj1995/GPT-SoVITS/blob/main/gsv-v5-pretrained/vocoder.pth). This checks the pins against upstream metadata, not the bytes installed by the failed Kaggle runtime.
+
+`v50_stock_render_probe.py` takes the original pinned runtime checkout and a licensed reference plus its transcript. It checks installed weights, imports, one visible T4, configuration, FP32 model load, reference preparation, then exactly one stock render and native 48 kHz PCM validation. Both experimental caches are off. It reports only the last successfully completed stage, a redacted failure category, or a valid sample count. It does not write audio, report a speed result, or compare against a candidate. The first render is deliberately separate from the six-seed timing protocol. No GPU job is triggered by this commit.

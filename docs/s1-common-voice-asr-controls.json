@@ -1,0 +1,83 @@
+{
+  "whisper_base": {
+    "audio_count": 24,
+    "model": "Systran/faster-whisper-base",
+    "model_revision": "a80717a3a48b1b28aa687bca146cb7301feae1b1",
+    "scope": "Unmodified human audio, score calibration only",
+    "seed": "ko-human-control-v1-20261206",
+    "source_revision": "987cedce3de1a73ce286789483fa3fb7778e0164",
+    "strata": {
+      "all": {
+        "empty": 0,
+        "rows": 24,
+        "spoken_chars": 607,
+        "spoken_edits": 117,
+        "spoken_micro_cer_pct": 19.2751,
+        "written_chars": 607,
+        "written_edits": 118,
+        "written_micro_cer_pct": 19.4399
+      },
+      "long": {
+        "empty": 0,
+        "rows": 12,
+        "spoken_chars": 415,
+        "spoken_edits": 65,
+        "spoken_micro_cer_pct": 15.6627,
+        "written_chars": 415,
+        "written_edits": 66,
+        "written_micro_cer_pct": 15.9036
+      },
+      "short": {
+        "empty": 0,
+        "rows": 12,
+        "spoken_chars": 192,
+        "spoken_edits": 52,
+        "spoken_micro_cer_pct": 27.0833,
+        "written_chars": 192,
+        "written_edits": 52,
+        "written_micro_cer_pct": 27.0833
+      }
+    }
+  },
+  "xlsr": {
+    "audio_count": 24,
+    "model": "w11wo/wav2vec2-xls-r-300m-korean",
+    "model_revision": "f4fca3a9fab96ebfa2e21d03979220bbdd156f5f",
+    "scope": "Unmodified human audio, score calibration only",
+    "seed": "ko-human-control-v1-20261206",
+    "source_revision": "987cedce3de1a73ce286789483fa3fb7778e0164",
+    "strata": {
+      "all": {
+        "empty": 0,
+        "rows": 24,
+        "spoken_chars": 607,
+        "spoken_edits": 161,
+        "spoken_micro_cer_pct": 26.5239,
+        "written_chars": 607,
+        "written_edits": 162,
+        "written_micro_cer_pct": 26.6886
+      },
+      "long": {
+        "empty": 0,
+        "rows": 12,
+        "spoken_chars": 415,
+        "spoken_edits": 97,
+        "spoken_micro_cer_pct": 23.3735,
+        "written_chars": 415,
+        "written_edits": 98,
+        "written_micro_cer_pct": 23.6145
+      },
+      "short": {
+        "empty": 0,
+        "rows": 12,
+        "spoken_chars": 192,
+        "spoken_edits": 64,
+        "spoken_micro_cer_pct": 33.3333,
+        "written_chars": 192,
+        "written_edits": 64,
+        "written_micro_cer_pct": 33.3333
+      }
+    }
+  },
+  "spoken_micro_cer_gap_pp": 7.2488
+}

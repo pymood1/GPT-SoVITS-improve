@@ -1,0 +1,659 @@
+name: S1 Next public corpus Kaggle pilot
+on:
+  pull_request:
+    branches: [research/grokking-gpt-sovits-20261121]
+    paths: ['tools/s1_next_pilot_request.json']
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  request:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'research/s1-next-distillation-20261126'
+    runs-on: ubuntu-latest
+    timeout-minutes: 48
+    outputs:
+      submit: ${{ steps.request.outputs.submit }}
+      observe: ${{ steps.request.outputs.observe }}
+      recover: ${{ steps.request.outputs.recover }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check explicit request and pin source
+        id: request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          python - <<'PY'
+          import json, os, re, urllib.request, subprocess
+          from pathlib import Path
+          head=os.environ["HEAD"]
+          request=urllib.request.Request("https://api.github.com/repos/"+os.environ["REPO"]+"/commits/"+head,
+              headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+          with urllib.request.urlopen(request,timeout=20) as r:
+              commit=json.load(r)
+          submit=any(f["filename"]=="tools/s1_next_pilot_request.json" for f in commit["files"])
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write("submit="+str(submit).lower()+"\n")
+          if submit:
+              cfg=json.loads(Path("tools/s1_next_pilot_request.json").read_text())
+              from tools.s1_pilot_registry import validate
+              observe,recover=validate(cfg,commit["parents"][0]["sha"])
+              with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+                  f.write("observe="+str(observe).lower()+"\n")
+                  f.write("recover="+str(recover).lower()+"\n")
+          PY
+      - name: Recover existing result directly
+        if: steps.request.outputs.recover == 'true'
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_USERNAME: pymood1
+        run: |
+          set -euo pipefail
+          KERNEL=$(python -c 'import json; print(json.load(open("tools/s1_next_pilot_request.json"))["source_kernel"])')
+          mkdir -p "$RUNNER_TEMP/observe"
+          # Request exactly one known file via official KaggleHub DownloadKernelOutput,
+          # not the rate-limited ListKernelSessionOutput route.
+          python -m pip install --disable-pip-version-check kagglehub
+          timeout 180 python - "$KERNEL" "$RUNNER_TEMP/observe/s1-next-result.json" <<'PY'
+          import json, shutil, sys
+          from pathlib import Path
+          import kagglehub
+          req=json.loads(Path("tools/s1_next_pilot_request.json").read_text())
+          path=Path(kagglehub.notebook_output_download(sys.argv[1]+"/versions/1",path="s1-next-result.json"))
+          assert path.is_file() and 0<path.stat().st_size<20_000_000
+          r=json.loads(path.read_text())
+          assert r["code_sha"]==req["expected_result_sha"] and r["status"]=="completed"
+          if req["profile"] in ("public-ko-v47-listen-audit-recover","public-ko-v48-local-pitch-recover","public-ko-v49-guarded-pitch-recover"):
+              assert r["audio_count"]==32 and r["training_performed"] is False and r["source_run"]==45834021558
+          shutil.copyfile(path,sys.argv[2])
+          PY
+          python - "$RUNNER_TEMP/observe/s1-next-result.json" <<'PY'
+          import json,sys
+          from pathlib import Path
+          r=json.loads(Path(sys.argv[1]).read_text())
+          req=json.loads(Path("tools/s1_next_pilot_request.json").read_text())
+          assert r["code_sha"]==req["expected_result_sha"] and r["status"]=="completed"
+          if req["profile"]=="public-ko-stock-v5dev-sdpa-mask-native-recover":
+              sys.exit(0)  # Native validator emits only a sanitized summary below.
+          if req["profile"] in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover","public-ko-v39-seoul-feasibility-recover","public-ko-v45-seoul-polarity-recover","public-ko-v47-listen-audit-recover","public-ko-v48-local-pitch-recover","public-ko-v49-guarded-pitch-recover","public-ko-v51-neutral-pitch-recover","public-ko-v52-voiced-neutral-recover","public-ko-v53-zeroth-panel-recover"):
+              Path(sys.argv[1]).unlink()
+          else:
+              print("S1_NEXT_RESULT_BEGIN")
+              print(json.dumps(r,indent=2))
+              print("S1_NEXT_RESULT_END")
+          PY
+          if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v53-zeroth-panel-recover")'; then
+            python -m pip install --disable-pip-version-check pyarrow soundfile huggingface_hub
+            python -m unittest discover -s tests -p 'test_s1_v53_panel_recovery.py'
+            private=$(mktemp -d "$RUNNER_TEMP/v53-panel.XXXX")
+            trap 'rm -rf "$private"' EXIT
+            KAGGLEHUB_CACHE="$private/kaggle" HF_HOME="$private/hf" timeout 240 python -m tools.s1_v53_panel_recovery "$private" > "$private/v53-panel-preflight.json"
+            mv "$private/v53-panel-preflight.json" "$RUNNER_TEMP/observe/"
+            cat "$RUNNER_TEMP/observe/v53-panel-preflight.json"
+          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v52-voiced-neutral-recover")'; then
+            python -m pip install --disable-pip-version-check numpy scipy
+            export OPENBLAS_NUM_THREADS=1
+            python -m unittest discover -s tests -p 'test_s1_pitch_*.py'
+            private=$(mktemp -d "$RUNNER_TEMP/v52-audio.XXXX")
+            trap 'rm -rf "$private"' EXIT
+            KAGGLEHUB_CACHE="$private/cache" timeout 240 python -m tools.s1_v51_neutral_recovery "$private" --compare-on-new-utterances > "$private/v52-neutral-pitch.json"
+            mv "$private/v52-neutral-pitch.json" "$RUNNER_TEMP/observe/"
+            cat "$RUNNER_TEMP/observe/v52-neutral-pitch.json"
+          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v51-neutral-pitch-recover")'; then
+            python -m pip install --disable-pip-version-check numpy scipy
+            export OPENBLAS_NUM_THREADS=1
+            python -m unittest discover -s tests -p 'test_s1_pitch_*.py'
+            private=$(mktemp -d "$RUNNER_TEMP/v51-audio.XXXX")
+            trap 'rm -rf "$private"' EXIT
+            KAGGLEHUB_CACHE="$private/cache" timeout 240 python -m tools.s1_v51_neutral_recovery "$private" > "$private/v51-neutral-pitch.json"
+            mv "$private/v51-neutral-pitch.json" "$RUNNER_TEMP/observe/"
+            cat "$RUNNER_TEMP/observe/v51-neutral-pitch.json"
+          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v49-guarded-pitch-recover")'; then
+            python -m pip install --disable-pip-version-check numpy scipy
+            export OPENBLAS_NUM_THREADS=1
+            python -m unittest discover -s tests -p 'test_s1_pitch_*.py'
+            private=$(mktemp -d "$RUNNER_TEMP/v49-audio.XXXX")
+            trap 'rm -rf "$private"' EXIT
+            KAGGLEHUB_CACHE="$private/cache" timeout 180 python - "$KERNEL" "$private" <<'PY'
+          import sys, shutil
+          from pathlib import Path
+          import kagglehub
+          from tools.s1_v49_guarded_pitch import ARMS
+          root=Path(sys.argv[2])
+          for name in ARMS.values():
+              try:
+                  local=Path(kagglehub.notebook_output_download(sys.argv[1]+"/versions/1",path="listen/"+name))
+                  assert local.is_file() and 0<local.stat().st_size<2_100_000
+                  shutil.copyfile(local,root/name)
+              except Exception as e:
+                  raise SystemExit("V49 pair recovery failed: "+type(e).__name__) from None
+          PY
+            timeout 120 python -m tools.s1_v49_guarded_pitch "$private" > "$private/v49-guarded-pitch.json"
+            mv "$private/v49-guarded-pitch.json" "$RUNNER_TEMP/observe/"
+            cat "$RUNNER_TEMP/observe/v49-guarded-pitch.json"
+          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v48-local-pitch-recover")'; then
+            python -m pip install --disable-pip-version-check 'librosa==0.11.0'
+            private=$(mktemp -d "$RUNNER_TEMP/v48-audio.XXXX")
+            trap 'rm -rf "$private"' EXIT
+            timeout 180 python - "$KERNEL" "$private" <<'PY'
+          import sys, shutil
+          from pathlib import Path
+          import kagglehub
+          from tools.s1_v48_local_pitch import ARMS
+          root=Path(sys.argv[2])
+          for name in ARMS.values():
+              try:
+                  local=Path(kagglehub.notebook_output_download(sys.argv[1]+"/versions/1",path="listen/"+name))
+                  assert local.is_file() and 0<local.stat().st_size<2_100_000
+                  shutil.copyfile(local,root/name)
+              except Exception as e:
+                  raise SystemExit("V48 pair recovery failed: "+type(e).__name__) from None
+          PY
+            python -m tools.s1_v48_local_pitch "$private" > "$RUNNER_TEMP/observe/v48-local-pitch.json"
+            cat "$RUNNER_TEMP/observe/v48-local-pitch.json"
+          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v47-listen-audit-recover")'; then
+            python -m pip install --disable-pip-version-check numpy scipy
+            python -m unittest discover -s tests -p "test_s1_v47*.py"
+            private=$(mktemp -d "$RUNNER_TEMP/v47-audio.XXXX")
+            trap 'rm -rf "$private"' EXIT
+            timeout 240 python - "$KERNEL" "$private" <<'PY'
+          import sys, shutil
+          from pathlib import Path
+          import kagglehub
+          from tools.s1_v47_listen_audit import PAIRS, ARMS
+          root=Path(sys.argv[2])
+          for r,t in PAIRS:
+              for arm in ARMS:
+                  name=f"ref{r:02}-text{t:02}-{arm}.wav"
+                  try:
+                      local=Path(kagglehub.notebook_output_download(
+                          sys.argv[1]+"/versions/1",path="listen/"+name))
+                      assert local.is_file() and 0<local.stat().st_size<2_100_000
+                      shutil.copyfile(local,root/name)
+                  except Exception as e:
+                      raise SystemExit("V47 paired file recovery failed: "+type(e).__name__) from None
+          PY
+            python -m tools.s1_v47_listen_audit "$private" > "$RUNNER_TEMP/observe/v47-listen-audit.json"
+            cat "$RUNNER_TEMP/observe/v47-listen-audit.json"
+          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v32-asr-recover")'; then
+            timeout 180 python - "$KERNEL" "$RUNNER_TEMP/observe" <<'PY'
+          import shutil,sys
+          from pathlib import Path
+          import kagglehub
+          root=Path(sys.argv[2])
+          for name in ("screen-audit-asr.json","screen-audit-xlsr.json"):
+              p=Path(kagglehub.notebook_output_download(sys.argv[1]+"/versions/1",path="s1-screened-v32-workers/"+name))
+              assert p.is_file() and 0<p.stat().st_size<2_000_000
+              shutil.copyfile(p,root/name)
+          PY
+            python tools/s1_v32_asr_recovery.py --root "$RUNNER_TEMP/observe"
+          elif python -c 'import json; assert json.load(open("tools/s1_next_pilot_request.json"))["profile"]=="public-ko-v30-generalization-recover"'; then
+            timeout 180 python - "$KERNEL" "$RUNNER_TEMP/observe" <<'PY'
+          import shutil,sys
+          from pathlib import Path
+          import kagglehub
+          root=Path(sys.argv[2])
+          for name in ("validation-request.json","validation-asr.json","validation-sv.json"):
+              p=Path(kagglehub.notebook_output_download(sys.argv[1]+"/versions/1",path="s1-synthetic-v30-workers/"+name))
+              assert p.is_file() and 0<p.stat().st_size<10_000_000
+              shutil.copyfile(p,root/name)
+          PY
+            python tools/s1_generalization_audit.py --recover-v30 --report "$RUNNER_TEMP/observe/s1-next-result.json" --request "$RUNNER_TEMP/observe/validation-request.json" --asr "$RUNNER_TEMP/observe/validation-asr.json" --sv "$RUNNER_TEMP/observe/validation-sv.json" --output "$RUNNER_TEMP/observe/generalization.json"
+          elif python -c 'import json; assert json.load(open("tools/s1_next_pilot_request.json"))["profile"]=="public-ko-v31-audit-recover"'; then
+            timeout 180 python - "$KERNEL" "$RUNNER_TEMP/observe" <<'PY'
+          import shutil,sys
+          from pathlib import Path
+          import kagglehub
+          root=Path(sys.argv[2]);paths={n:"s1-synthetic-v31-workers/"+n for n in ("stage-0-request.json","stage-0-asr.json","stage-0-sv.json")}
+          paths.update({f"gpu{i}.jsonl":f"s1-synthetic-v31/gpu{i}/stage-0-rows.jsonl" for i in range(2)})
+          for n,remote in paths.items():
+              p=Path(kagglehub.notebook_output_download(sys.argv[1]+"/versions/1",path=remote))
+              assert p.is_file() and 0<p.stat().st_size<20_000_000
+              shutil.copyfile(p,root/n)
+          PY
+            python tools/s1_v31_audit.py --root "$RUNNER_TEMP/observe"
+            # Only this credentialed retrieval requires Actions; no GPU or model run.
+            timeout 180 python - "$RUNNER_TEMP/observe" <<'PY'
+          import json,shutil,sys
+          from pathlib import Path
+          import kagglehub
+          root=Path(sys.argv[1])
+          kernel="pymood1/gpt-sovits-s1-next-46582762591/versions/1"
+          p=Path(kagglehub.notebook_output_download(kernel,path="s1-next-result.json"))
+          r=json.loads(p.read_text())
+          assert r["code_sha"]=="0bf6dce581ab6d688eecdfa22b3a837a779ac279" and r["status"]=="completed" and r["actual_cases"]==1000
+          for i in range(2):
+              p=Path(kagglehub.notebook_output_download(kernel,path=f"s1-synthetic-v30/gpu{i}/rows.jsonl"))
+              assert p.is_file() and 0<p.stat().st_size<20_000_000
+              shutil.copyfile(p,root/f"old-gpu{i}.jsonl")
+          PY
+            python tools/s1_v31_ratio_calibration.py --root "$RUNNER_TEMP/observe"
+          elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-short-real-inventory-recover","public-ko-cv17-short-real-inventory-recover","public-ko-short-source-survey-recover","public-ko-cv22-short-real-inventory-recover","public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover","public-ko-v39-seoul-feasibility-recover","public-ko-v45-seoul-polarity-recover"))'; then
+            # Private split identities require authenticated recovery, but only
+            # public parquet metadata is scanned. No GPU submission.
+            python -m pip install --disable-pip-version-check pyarrow huggingface_hub fsspec
+            timeout 180 python - "$RUNNER_TEMP/observe" <<'PY'
+          import shutil,sys,json
+          from pathlib import Path
+          import kagglehub
+          root=Path(sys.argv[1])
+          sources=[
+              ("46582762591","s1-synthetic-v30/train/manifest.json","v30-train.json","0bf6dce581ab6d688eecdfa22b3a837a779ac279"),
+              ("46582762591","s1-synthetic-v30/validation/manifest.json","v30-validation.json","0bf6dce581ab6d688eecdfa22b3a837a779ac279"),
+              ("45952006429","expanded-alignment/ko_train/manifest.json","v17-train.json","8edca921ad16e76c9786bcc1c43ad140a06534a2"),
+              ("45952006429","expanded-alignment/ko_guard/manifest.json","v17-guard.json","8edca921ad16e76c9786bcc1c43ad140a06534a2"),
+              ("46107716436","ko-factorial-v24/ko/manifest.json","v24-ko.json","27fc4a289f8a437665c9657e8d1743a0a4cf5979"),
+              ("46639424243","s1-synthetic-v31/new-text-plan.json","v31-plan.json","d77f2f4971c3e72f98707b14cb4aa35416c8382c")]
+          checked=set()
+          for run,path,local,sha in sources:
+              k=f"pymood1/gpt-sovits-s1-next-{run}/versions/1"
+              if run not in checked:
+                  p=Path(kagglehub.notebook_output_download(k,path="s1-next-result.json"))
+                  r=json.loads(p.read_text());assert r["code_sha"]==sha and r["status"]=="completed"
+                  checked.add(run)
+              p=Path(kagglehub.notebook_output_download(k,path=path))
+              assert p.is_file() and 0<p.stat().st_size<20_000_000
+              shutil.copyfile(p,root/local)
+          PY
+            if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover","public-ko-v39-seoul-feasibility-recover","public-ko-v45-seoul-polarity-recover"))'; then
+              python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu 'torch==2.10.0+cpu'
+              python -m pip install --disable-pip-version-check 'numpy<2' scipy tqdm 'transformers>=4.51,<5' 'huggingface_hub>=0.32,<1' sentencepiece                 cn2an pypinyin g2p_en wordsegment nltk jieba_fast jieba chardet imageio-ffmpeg                 split-lang 'fast_langdetect>=1.0.1' g2pk2 ko_pron jamo python_mecab_ko PyYAML                 pyopenjtalk ToJyutping opencc
+              if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v45-seoul-polarity-recover")'; then
+                CHECK=tools.s1_v45_seoul_cpu
+                REPORT=v45-polarity.json
+                python -m pip install --disable-pip-version-check --index-url https://download.pytorch.org/whl/cpu 'torchaudio==2.10.0+cpu'
+                python -m pip install --disable-pip-version-check 'librosa==0.11.0' soundfile
+                python -m unittest discover -s tests -p "test_s1_v39*.py"
+                PYTHONPATH=. python tests/s1_v45_polarity_fixture.py
+              elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v39-seoul-feasibility-recover")'; then
+                CHECK=tools.s1_v39_seoul_feasibility
+                REPORT=v39-feasibility.json
+                python -m pip install --disable-pip-version-check soundfile
+                python -m unittest discover -s tests -p "test_s1_v39*.py"
+              elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v37-feasibility-recover")'; then
+                CHECK=tools.s1_v37_feasibility
+                REPORT=v37-feasibility.json
+                python -m unittest discover -s tests -p "test_s1_v37*.py"
+              elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-v36-feasibility-recover")'; then
+                CHECK=tools.s1_v36_feasibility
+                REPORT=v36-feasibility.json
+              else
+                CHECK=tools.s1_v35_feasibility
+                REPORT=v35-feasibility.json
+              fi
+              export CUDA_VISIBLE_DEVICES="" PYTHONPATH=.:GPT_SoVITS OMP_NUM_THREADS=2 MKL_NUM_THREADS=2
+              if [ "$CHECK" = tools.s1_v39_seoul_feasibility ] || [ "$CHECK" = tools.s1_v45_seoul_cpu ]; then
+                v39="$RUNNER_TEMP/v39-public-audio"
+                mkdir -m 700 "$v39"
+                df --output=avail -B1 "$v39" | tail -n 1 | awk '{exit !($1 >= 6500000000)}'
+                curl --fail --silent --show-error --location --max-time 150 --max-filesize 65000000 \
+                  "https://openslr.elda.org/resources/113/label.tgz" -o "$v39/label.tgz"
+                timeout 1440 python -m tools.s1_v39_fetch_sound "$v39" > "$v39/source.json"
+                SOUND_SHA=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["sound_archive_sha256"])' "$v39/source.json")
+                TMPDIR="$v39" timeout 850 python -m "$CHECK" "$RUNNER_TEMP/observe" \
+                  "$v39/label.tgz" "$v39/sound.tgz" "$SOUND_SHA" > "$RUNNER_TEMP/$REPORT"
+              else
+                timeout 850 python -m "$CHECK" "$RUNNER_TEMP/observe" > "$RUNNER_TEMP/$REPORT"
+              fi
+              cat "$RUNNER_TEMP/$REPORT"
+              mv "$RUNNER_TEMP/$REPORT" "$RUNNER_TEMP/observe/$REPORT"
+            elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-short-real-inventory-recover")'; then
+              timeout 300 python tools/s1_short_real_inventory.py --root "$RUNNER_TEMP/observe"
+            elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-cv17-short-real-inventory-recover")'; then
+              timeout 180 python tools/s1_cv17_short_real_inventory.py --root "$RUNNER_TEMP/observe"
+              if python - "$RUNNER_TEMP/observe/cv17-short-summary.json" <<'PY'
+          import json,sys
+          sys.exit(0 if json.load(open(sys.argv[1]))["metadata_floor_met"] else 1)
+          PY
+              then
+                python -m pip install --disable-pip-version-check numpy
+                command -v ffmpeg >/dev/null
+                timeout 600 python tools/s1_cv17_audio_preflight.py --root "$RUNNER_TEMP/observe"
+              else
+                echo "CV17 metadata floor not met; audio preflight skipped"
+              fi
+            elif python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"]!="public-ko-short-source-survey-recover")'; then
+              timeout 300 python tools/s1_short_source_survey.py --root "$RUNNER_TEMP/observe"
+            else
+              timeout 300 python tools/s1_cv22_short_real_inventory.py --root "$RUNNER_TEMP/observe"
+              if python - "$RUNNER_TEMP/observe/cv22-short-summary.json" <<'PY'
+          import json,sys
+          sys.exit(0 if json.load(open(sys.argv[1]))["metadata_floor_met"] else 1)
+          PY
+              then
+                python -m pip install --disable-pip-version-check numpy imageio-ffmpeg
+                PYTHONPATH=. timeout 900 python tools/s1_cv22_audio_preflight.py --root "$RUNNER_TEMP/observe"
+              else
+                echo "CV22 metadata floor not met; audio preflight skipped"
+              fi
+            fi
+          elif python -c 'import json; assert json.load(open("tools/s1_next_pilot_request.json"))["profile"]=="public-ko-stock-v5dev-sdpa-mask-native-recover"'; then
+            python tools/recover_native_v5dev.py "$RUNNER_TEMP/observe/s1-next-result.json" --source-version pymood1/gpt-sovits-s1-next-47746448737/versions/1 --mode json > "$RUNNER_TEMP/native-summary.tmp"
+            mv "$RUNNER_TEMP/native-summary.tmp" "$RUNNER_TEMP/observe/native-summary.json"
+            cat "$RUNNER_TEMP/observe/native-summary.json"
+          else
+            python tools/analyze_s1_s2_screening.py --source "$RUNNER_TEMP/observe/s1-next-result.json" --output "$RUNNER_TEMP/observe/screening.json"
+          fi
+      - name: Preserve direct recovery
+        if: always() && steps.request.outputs.recover == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: recovered-s1-result
+          path: |
+            ${{ runner.temp }}/observe/s1-next-result.json
+            ${{ runner.temp }}/observe/screening.json
+            ${{ runner.temp }}/observe/native-summary.json
+            ${{ runner.temp }}/observe/generalization.json
+            ${{ runner.temp }}/observe/v32-asr-overlap.json
+            ${{ runner.temp }}/observe/v31-audit.json
+            ${{ runner.temp }}/observe/v31-ratio.json
+            ${{ runner.temp }}/observe/short-real-summary.json
+            ${{ runner.temp }}/observe/cv17-short-summary.json
+            ${{ runner.temp }}/observe/cv17-audio-summary.json
+            ${{ runner.temp }}/observe/short-source-survey.json
+            ${{ runner.temp }}/observe/cv22-short-summary.json
+            ${{ runner.temp }}/observe/cv22-audio-summary.json
+            ${{ runner.temp }}/observe/v35-feasibility.json
+            ${{ runner.temp }}/observe/v36-feasibility.json
+            ${{ runner.temp }}/observe/v37-feasibility.json
+            ${{ runner.temp }}/observe/v39-feasibility.json
+            ${{ runner.temp }}/observe/v45-polarity.json
+            ${{ runner.temp }}/observe/v47-listen-audit.json
+            ${{ runner.temp }}/observe/v48-local-pitch.json
+            ${{ runner.temp }}/observe/v49-guarded-pitch.json
+            ${{ runner.temp }}/observe/v51-neutral-pitch.json
+            ${{ runner.temp }}/observe/v52-neutral-pitch.json
+            ${{ runner.temp }}/observe/v53-panel-preflight.json
+          if-no-files-found: ignore
+          retention-days: 14
+  pilot:
+    needs: request
+    if: needs.request.outputs.submit == 'true' && needs.request.outputs.observe != 'true'
+    concurrency:
+      group: kaggle-real-model-research-v2
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 190
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        if: needs.request.outputs.submit == 'true'
+        with:
+          python-version: '3.12'
+      - name: Mandatory pre-submit regression tests
+        if: needs.request.outputs.submit == 'true'
+        run: |
+          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
+          bash tools/check_s1_research.sh
+          python -m pip install numpy soundfile
+          python -m unittest discover -s tests -p 'test_s1_stock_v5dev_exact_v50.py'
+          python -m unittest discover -s tests -p 'test_v50_stock_render_probe.py'
+          python -m unittest discover -s tests -p 'test_v50_stock_stage_*.py'
+          python -m unittest discover -s tests -p 'test_v50_cfg_*.py'
+          python -m py_compile tools/s1_s2_acoustic_isolation.py tools/kaggle_s1_s2_acoustic_isolation.py
+          python tools/s1_s2_acoustic_isolation.py --selftest
+          python -m py_compile tools/s1_s2_acoustic_cfg.py tools/kaggle_s1_s2_acoustic_cfg.py
+          PYTHONPATH=.:GPT_SoVITS python tools/s1_s2_acoustic_cfg.py --selftest
+          python -m py_compile tools/kaggle_s1_s2_acoustic_score.py
+          python -m py_compile tools/s1_s2_acoustic_tail.py tools/kaggle_s1_s2_acoustic_tail.py tools/acoustic_noise_probe.py
+          PYTHONPATH=.:GPT_SoVITS python tools/s1_s2_acoustic_tail.py --selftest
+          python -m pip install scipy
+          python -m unittest discover -s tests -p 'test_s1_v46*.py'
+          python -m py_compile tools/s1_v33_worker.py tools/kaggle_s1_paired_v33.py tools/s1_v35_panel.py tools/s1_v35_renderer.py
+          python -m unittest discover -s tests -p 'test_s1_v35*.py'
+          python -m py_compile tools/s1_v36_worker.py tools/s1_v36_panel.py
+          python -m unittest discover -s tests -p 'test_s1_v36*.py'
+          python -m py_compile tools/s1_v37_worker.py tools/s1_v37_native.py
+          python -m unittest discover -s tests -p 'test_s1_v37*.py'
+          python -m py_compile tools/acoustic_spectral_compare.py tools/s1_s2_cross_version.py tools/kaggle_s1_s2_cross_version.py
+          PYTHONPATH=. python tools/acoustic_spectral_compare.py
+          python tools/acoustic_periodicity_probe.py
+          python tools/acoustic_native_bandwidth.py --selftest
+          python tools/s1_s2_cfm_midpoint.py
+          python -m py_compile tools/s1_s2_batched_guidance.py tools/kaggle_s1_s2_batched_guidance.py
+          PYTHONPATH=. python tools/s1_eos_duration_audit.py --selftest
+          python -m py_compile tools/kaggle_s1_eos_duration_audit.py
+          PYTHONPATH=. python tools/audit_s1_training_contracts.py
+          PYTHONPATH=. python tools/s1_eos_root_cause.py --selftest
+          python -m py_compile tools/kaggle_s1_eos_root_cause.py
+          PYTHONPATH=. python tools/s1_training_repair_pilot.py --selftest
+          python -m py_compile tools/kaggle_s1_training_repair_pilot.py
+          PYTHONPATH=. python tools/s1_expanded_alignment_pilot.py --selftest
+          python -m py_compile tools/kaggle_s1_expanded_alignment_pilot.py tools/prepare_s1_expanded_vctk.py tools/prepare_s1_korean_replay.py
+          PYTHONPATH=. python tools/s1_v17_waveform_validation.py --selftest
+          python -m py_compile tools/kaggle_s1_v17_waveform_validation.py
+          PYTHONPATH=. python tools/s1_s2_dual_track_v19.py --selftest
+          python -m py_compile tools/kaggle_s1_s2_dual_track_v19.py tools/prepare_s1_korean_replay.py
+          PYTHONPATH=. python tools/s1_s2_multilingual_v20.py --selftest
+          python -m py_compile tools/kaggle_s1_s2_multilingual_v20.py
+          PYTHONPATH=. python tools/s1_s2_word_alignment_v21.py --selftest
+          python -m py_compile tools/kaggle_s1_s2_word_alignment_v21.py tools/s1_english_word_alignment.py
+          PYTHONPATH=. python tools/s1_s2_masked_v22.py --selftest
+          python -m py_compile tools/kaggle_s1_s2_masked_v22.py tools/s1_masked_semantic.py
+          PYTHONPATH=. python tools/s1_s2_multi_v23.py --selftest
+          PYTHONPATH=. python tools/s1_s2_ko_factorial_v24.py --selftest
+          python -m py_compile tools/kaggle_s1_s2_ko_factorial_v24.py tools/s1_ko_replay_diagnostic.py
+          PYTHONPATH=. python tools/s1_native_stop_trace.py --selftest
+          PYTHONPATH=. python tools/s1_ko_replay_diagnostic.py --selftest
+          python -m py_compile tools/kaggle_s1_s2_multi_v23.py tools/s1_pretrained_masked.py
+          python tools/acoustic_controlled_degradation.py
+          PYTHONPATH=. python tools/s1_semantic_robustness.py --selftest
+          PYTHONPATH=. python tools/s1_token_aware_restoration.py --selftest
+          PYTHONPATH=. python tools/s1_multi_experiment_restoration.py --selftest
+          python -m py_compile tools/kaggle_s1_multi_experiment_restoration.py
+          python -m py_compile tools/kaggle_s1_token_aware_restoration.py
+          python -m py_compile tools/s1_semantic_robustness_gate.py tools/kaggle_s1_semantic_robustness.py
+          PYTHONPATH=. python tools/s1_s2_quality_curriculum.py --selftest
+          python -m py_compile tools/kaggle_s1_s2_quality_curriculum.py
+          python -m py_compile tools/s1_s2_wideband_solver.py tools/kaggle_s1_s2_wideband_solver.py
+          python tools/s1_s2_paired_assessment.py --selftest
+          python -m py_compile tools/prepare_acoustic_vctk_pairs.py tools/kaggle_s1_s2_wideband.py tools/score_s1_fp32_asr.py
+          python tools/prepare_acoustic_zeroth_pairs.py --selftest
+          python -m py_compile tools/s1_s2_paired_real.py tools/kaggle_s1_s2_paired_real.py
+      - name: Prepare private Kaggle job
+        if: needs.request.outputs.submit == 'true'
+        id: prepare
+        run: |
+          python - <<'PY'
+          import json,os
+          from pathlib import Path
+          req=json.loads(Path("tools/s1_next_pilot_request.json").read_text())
+          kernel="pymood1/gpt-sovits-s1-next-"+os.environ["GITHUB_RUN_ID"]
+          folder=Path(os.environ["RUNNER_TEMP"])/"s1-next-pilot"
+          folder.mkdir()
+          from tools.s1_pilot_registry import MASK_OPERATOR, pilot
+          spec=pilot(req)
+          operator=req["profile"]==MASK_OPERATOR
+          launcher=spec["launcher"]
+          if operator:
+              from tools.kaggle_s1_sdpa_mask_operator import prepare
+              script=prepare(req)
+              sources=[]
+          else:
+              script="REQUEST = "+repr(req)+"\n"+Path(launcher).read_text()
+              sources=[req["source_kernel"],*spec["extra_sources"]]
+          compile(script,"pilot.py","exec")
+          (folder/"pilot.py").write_text(script)
+          (folder/"kernel-metadata.json").write_text(json.dumps({
+            "id":kernel,"title":kernel.split("/")[-1],"code_file":"pilot.py",
+            "language":"python","kernel_type":"script","is_private":True,
+            "enable_gpu":True,"enable_internet":not operator,"machine_shape":"NvidiaTeslaT4",
+            "dataset_sources":[],"competition_sources":[],"kernel_sources":sources,"model_sources":[]}))
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write("kernel="+kernel+"\n")
+              f.write("timeout="+str(spec["timeout_seconds"])+"\n")
+          PY
+      - name: Install and verify Kaggle CLI dependencies
+        if: needs.request.outputs.submit == 'true'
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_USERNAME: pymood1
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check kaggle==2.2.5 kagglesdk==0.1.38 six==1.17.0
+          python -m pip check
+          python -c "import six; from kaggle.cli import main"
+          kaggle --version
+          kaggle kernels push --help >/dev/null
+          kaggle kernels status --help >/dev/null
+          kaggle kernels output --help >/dev/null
+      - name: Verify V50 existing source and recent kernel state
+        if: needs.request.outputs.submit == 'true' && github.run_attempt == 1
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_USERNAME: pymood1
+        run: |
+          set -euo pipefail
+          if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-stock-v5dev-exact-v50","public-ko-stock-v5dev-one-render-probe","public-ko-stock-v5dev-stage-probe","public-ko-stock-v5dev-cfg-exact-probe","public-ko-stock-v5dev-sdpa-mask-native"))'; then
+            python -m pip install --disable-pip-version-check kagglehub
+            timeout 240 python -m tools.s1_v50_preflight
+          fi
+      - name: Submit bounded public-corpus pilot
+        if: needs.request.outputs.submit == 'true' && github.run_attempt == 1
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_USERNAME: pymood1
+        run: |
+          set -euo pipefail
+          test -n "${KAGGLE_API_TOKEN:-}${KAGGLE_KEY:-}"
+          kaggle kernels push -p "$RUNNER_TEMP/s1-next-pilot" --accelerator NvidiaTeslaT4 --timeout "${{ steps.prepare.outputs.timeout }}"
+      - name: Recover aggregate pilot metrics
+        if: needs.request.outputs.submit == 'true'
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_USERNAME: pymood1
+          KERNEL: ${{ steps.prepare.outputs.kernel }}
+          GH_TOKEN: ${{ github.token }}
+          RESEARCH_PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/s1-next-result"
+          python -m pip install --disable-pip-version-check kagglehub
+          PYTHONPATH=. python -u tools/kaggle_s1_live_status.py "$KERNEL" --publish "$RUNNER_TEMP/s1-status-comment" --duration 11400 &
+          observer=$!
+          trap 'kill "$observer" 2>/dev/null || true; wait "$observer" 2>/dev/null || true; PYTHONPATH=. python -u tools/kaggle_s1_live_status.py "$KERNEL" --publish "$RUNNER_TEMP/s1-status-comment" || true' EXIT
+          for i in $(seq 1 320); do
+            if ! status=$(kaggle kernels status "$KERNEL" 2>&1); then
+              sleep 30
+              continue
+            fi
+            echo "$status"
+            if echo "$status" | grep -Eiq '(^|[."[:space:]])complete(d)?(["[:space:]]|$)'; then
+              kill "$observer" 2>/dev/null || true
+              wait "$observer" 2>/dev/null || true
+              for delay in 0 30 60; do
+                sleep "$delay"
+                if timeout 180 python - "$KERNEL" "$RUNNER_TEMP/s1-next-result/s1-next-result.json" <<'PY'
+          import json,shutil,sys
+          from pathlib import Path
+          import kagglehub
+          req=json.loads(Path("tools/s1_next_pilot_request.json").read_text())
+          p=Path(kagglehub.notebook_output_download(sys.argv[1]+"/versions/1",path="s1-next-result.json",force_download=True))
+          from tools.s1_pilot_registry import MASK_OPERATOR
+          if req["profile"]==MASK_OPERATOR:
+              from tools.kaggle_s1_sdpa_mask_operator import recover
+              recover(p,req)
+          else:
+              r=json.loads(p.read_text())
+              assert r["code_sha"]==req["code_sha"]
+          shutil.copyfile(p,sys.argv[2])
+          PY
+                then break; fi
+              done
+              test -s "$RUNNER_TEMP/s1-next-result/s1-next-result.json" || { echo "Direct result recovery failed; inspect numeric log backup"; exit 1; }
+              break
+            fi
+            if echo "$status" | grep -Eiq '(^|[."[:space:]])(error|failed|cancelled|canceled)(["[:space:]]|$)'; then
+              exit 1
+            fi
+            sleep 30
+          done
+          if ! test -s "$RUNNER_TEMP/s1-next-result/s1-next-result.json"; then
+            echo "::error::Polling budget exhausted; remote kernel may still be queued or running. Recover the existing kernel; do not resubmit."
+            exit 1
+          fi
+          python - "$RUNNER_TEMP/s1-next-result/s1-next-result.json" <<'PY'
+          import json,sys
+          from pathlib import Path
+          r=json.loads(Path(sys.argv[1]).read_text())
+          req=json.loads(Path("tools/s1_next_pilot_request.json").read_text())
+          assert r["code_sha"]==req["code_sha"]
+          print("S1_NEXT_RESULT_BEGIN")
+          print(json.dumps(r,indent=2))
+          print("S1_NEXT_RESULT_END")
+          assert r["status"]=="completed"
+          PY
+          if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-factorial-v24","public-ko-factorial-v25","public-ko-factorial-v26"))'; then
+            python tools/analyze_s1_s2_screening.py --source "$RUNNER_TEMP/s1-next-result/s1-next-result.json" --output "$RUNNER_TEMP/s1-next-result/screening.json"
+          fi
+
+      - name: Preserve aggregate result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s1-next-result
+          path: |
+            ${{ runner.temp }}/s1-next-result/s1-next-result.json
+            ${{ runner.temp }}/s1-next-result/screening.json
+          if-no-files-found: ignore
+          retention-days: 14
+
+  observe:
+    needs: request
+    if: needs.request.outputs.submit == 'true' && needs.request.outputs.observe == 'true' && needs.request.outputs.recover != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read existing kernel only (no GPU submission)
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+          KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+          KAGGLE_USERNAME: pymood1
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check kaggle==2.2.5 kagglesdk==0.1.38 six==1.17.0
+          PYTHONPATH=. python tools/kaggle_s1_live_status.py --selftest
+          KERNEL=$(python -c 'import json; print(json.load(open("tools/s1_next_pilot_request.json"))["source_kernel"])')
+          PYTHONPATH=. python tools/kaggle_s1_live_status.py "$KERNEL"
+          mkdir -p "$RUNNER_TEMP/observe"
+          kaggle kernels output "$KERNEL" -p "$RUNNER_TEMP/observe" --file-pattern '(s1-next-result[.]json|private-errors?[.]log)$' >/dev/null 2>&1 || true
+          python - "$RUNNER_TEMP/observe" <<'PY'
+          import json,re,sys
+          from pathlib import Path
+          root=Path(sys.argv[1])
+          for p in root.rglob("s1-next-result.json"):
+              r=json.loads(p.read_text())
+              print("S1_NEXT_RESULT_BEGIN")
+              print(json.dumps(r,indent=2))
+              print("S1_NEXT_RESULT_END")
+          for p in sorted(root.rglob("private-error*.log")):
+              raw=re.sub(r"\x1b\[[0-9;]*m","",p.read_text(errors="replace"))
+              traces=[]
+              for part in raw.split("Traceback (most recent call last):")[1:]:
+                  frames=re.findall(r'File "([^"]+)", line (\d+), in ([^\n]+)',part)
+                  classes=re.findall(r"^([A-Za-z_][\w.]*Error):",part,re.M)
+                  traces.append({"frames":[[Path(f).name,int(n),fn if re.fullmatch(r"[\w<>.]+",fn) else "unknown"] for f,n,fn in frames[-8:]],"exceptions":classes[:3]})
+              print(json.dumps({"file":p.name,"trace_count":len(traces),"traces":traces[-4:]}))
+          PY

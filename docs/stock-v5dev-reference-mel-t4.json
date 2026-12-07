@@ -1,0 +1,31 @@
+{
+  "workflow_run": 47644202234,
+  "job_id": 146065308200,
+  "request_sha": "dc04192757f5a2bf17a5fd4804e55cd440495810",
+  "code_sha": "cef05e9749b71324ca3c1cad8df8c155ca9b93e4",
+  "host_gpu_count": 2,
+  "host_t4_count": 2,
+  "license": "CC-BY-4.0",
+  "logical_gpu_count": 1,
+  "metrics": {
+    "baseline_median_seconds": 13.378925678500025,
+    "baseline_repeat_control": true,
+    "cuda_device": "Tesla T4",
+    "identical_pcm_pairs": 6,
+    "minimum_optimized_hits": 1,
+    "optimized_median_seconds": 13.393952823999996,
+    "paired_median_savings_ms": -162.17153699994924,
+    "pairs_faster": 2,
+    "torch_version": "2.11.0+cu130",
+    "warmed_requests_with_hits": 6
+  },
+  "profile": "public-ko-stock-v5dev-exact-v50",
+  "seconds": 491.027,
+  "source_attribution": "Zeroth Project, OpenSLR SLR40",
+  "source_dataset": "kresnik/zeroth_korean",
+  "source_revision": "1fe937899f828af822293d05e086200946088bdf",
+  "speed_code_sha": "7074c439a2964c01abe8605eff19d818238015ad",
+  "stage": "finished",
+  "status": "completed",
+  "training_performed": false
+}

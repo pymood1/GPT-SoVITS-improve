@@ -1,0 +1,5 @@
+# V26 queue recovery (2026-11-29)
+
+Original run [46255885879](https://github.com/pymood1/GPT-SoVITS-improve/actions/runs/46255885879), job 141324308126, GPU code 0fb93e8dbdbcbfd55507a8168d9967ef491f0b4a, request 5efe5331179ce07022735c179537066ce62f2df0. Submission and mandatory pre-submit tests succeeded. All 320 status polls returned QUEUED, first 11:12:06 UTC, last 13:54:22 UTC. Poll budget exhausted 13:54:52 UTC; no artifact. Remote job may remain queued/running. No evidence of GPU failure, quota exhaustion or model result. Do not resubmit.
+
+This commit requests read-only observation of the original kernel, no GPU push. Recover terminal JSON and validate code SHA against the original GPU code above, expected 160 cases, fixed-token parity, four zero worker exits. If still queued/running, re-observe existing job instead of submitting another. Main untouched.

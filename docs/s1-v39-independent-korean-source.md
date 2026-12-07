@@ -1,0 +1,15 @@
+# V39 independent Korean-source metadata screen
+
+The V37/V38 CV22 panel is not an independent test for itself. Of nine original eligible speakers, eight were used. No GPU was requested here.
+
+## Evidence
+
+- [Seoul Corpus, OpenSLR 113](https://www.openslr.org/113/) was recorded as individually sourced interviews, separately from the Common Voice collection ([corpus paper](https://ieeexplore.ieee.org/document/8384420/)). Source labels recovered from the OpenSLR ELDA mirror, pinned archive SHA-256 `63c3f8ffa6976307a732689d6c5be7b2db4ec20f14bf276faf98c886add0d24b`. The archive lists 240 blocks across 40 pseudonymous recording subjects. Only adults were parsed (30 subjects; 10 younger subjects excluded before reading their annotation contents). Of 99,323 adult orthographic intervals, 26,547 meet initial text and annotated-duration checks, including 1,614 in the reference duration band. All 30 adults have at least one three-block target/reference/reference combination, with reference durations no more than one second apart and all three orthographic texts distinct. This is a metadata ceiling, not a locked panel.
+- [MagicHub Korean Conversational Speech](https://huggingface.co/datasets/MagicHub/korean-conversational-speech-corpus) revision `364fb908b14b9e8383ef6bf9f7ebf5088ffddaf3`: the 22 transcript and 22 WAV entries resolve to 11 sessions from 7 distinct pairs of 14 speaker labels. The two sides of a call share an environment and content. Keeping whole dyads as independence units yields at most seven, so it is not the primary standalone eight-unit panel.
+- Pansori TEDxKR and Deeply explicitly use no-derivatives licenses; avoid relying on either for a downstream generation experiment. The located Emilia-YODAS Korean repack explicitly restricts identity cloning; do not use it for this experiment. Zeroth is not a clean independent source for the pinned Zeroth-based corroborating ASR. A corpus assembled separately does not imply its data was absent from the stock model's opaque training history.
+
+## Before any model experiment
+
+This source is CC BY-NC 2.0. Keep it to this non-commercial research only, cite the authors and [source](https://www.openslr.org/113/), and do not distribute recordings or generated voices. Pin and validate the official sound archive separately (listed at 2.5 GB); no audio was downloaded or evaluated for this screen. Confirm each parsed adult transcript segment matches the actual recording member, interval, and voiced signal; do not assume orthographic timing and clean audio from metadata alone. Prefer unique blocks per role, one participant per unit. Exclude prior exact training/audit texts and auditable waveform duplicates, including V33/V36/V37 materials, before choosing any holdout. Korean frontend must reproduce actual v5dev phone overlaps under the frozen V37 criterion. Lock at least eight adult units with fixed roles, pins, and seeds before rendering; if insufficient, report the limit rather than adjusting gates after results.
+
+Metadata tool: `python -m tools.s1_v39_seoul_metadata path/to/label.tgz` reports counts only and does not open audio.

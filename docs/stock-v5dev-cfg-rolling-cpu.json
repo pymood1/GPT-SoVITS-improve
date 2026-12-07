@@ -1,0 +1,21 @@
+{
+  "worker": "d0d34b6e1725c9b78d410f85d7bcd01788ba6165",
+  "stock_runtime": "7074c439a2964c01abe8605eff19d818238015ad",
+  "chunks": 3,
+  "test_target_cap_frames": 12,
+  "stock_default_cap_frames": 640,
+  "reference_frames": 13,
+  "target_frames": 29,
+  "steps": 32,
+  "projections_reused_per_candidate": 2208,
+  "cfm_outputs_exact_per_candidate": 3,
+  "final_features_exact": true,
+  "matched_candidate_repeats": 2,
+  "rng_state_exact": true,
+  "rolling_state_changed": true,
+  "cpu_only": true,
+  "trained_cfm_tensors": 363,
+  "torch": "2.10.0+cpu",
+  "synthetic_features": true,
+  "waveform": false
+}

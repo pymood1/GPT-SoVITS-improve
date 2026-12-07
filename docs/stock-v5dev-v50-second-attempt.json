@@ -1,0 +1,22 @@
+{
+  "pilot_run": 47585695328,
+  "pilot_job": 145880102374,
+  "artifact": 15960532072,
+  "remote_kernel_version": 1,
+  "worker": {
+    "code_sha": "35cce52fc8b12585f84e0ea9ac43583c5710df2c",
+    "error_type": "ValueError",
+    "license": "CC-BY-4.0",
+    "profile": "public-ko-stock-v5dev-exact-v50",
+    "seconds": 3.39,
+    "source_attribution": "Zeroth Project, OpenSLR SLR40",
+    "source_dataset": "kresnik/zeroth_korean",
+    "source_revision": "1fe937899f828af822293d05e086200946088bdf",
+    "speed_code_sha": "7074c439a2964c01abe8605eff19d818238015ad",
+    "stage": "hardware",
+    "status": "failed",
+    "training_performed": false
+  },
+  "inference_measured": false,
+  "hardware_note": "Previous hardware gate only accepted one physical device, though it intended one visible T4. Exact physical inventory was not retained. Select and expose exactly one T4 on accepted homogeneous host (one or two); verify runtime logical device and record only numeric counts."
+}
