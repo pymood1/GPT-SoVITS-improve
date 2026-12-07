@@ -465,17 +465,23 @@ jobs:
           kernel="pymood1/gpt-sovits-s1-next-"+os.environ["GITHUB_RUN_ID"]
           folder=Path(os.environ["RUNNER_TEMP"])/"s1-next-pilot"
           folder.mkdir()
-          from tools.s1_pilot_registry import pilot
+          from tools.s1_pilot_registry import MASK_OPERATOR, pilot
           spec=pilot(req)
+          operator=req["profile"]==MASK_OPERATOR
           launcher=spec["launcher"]
-          script="REQUEST = "+repr(req)+"\n"+Path(launcher).read_text()
+          if operator:
+              from tools.kaggle_s1_sdpa_mask_operator import prepare
+              script=prepare(req)
+              sources=[]
+          else:
+              script="REQUEST = "+repr(req)+"\n"+Path(launcher).read_text()
+              sources=[req["source_kernel"],*spec["extra_sources"]]
           compile(script,"pilot.py","exec")
           (folder/"pilot.py").write_text(script)
-          sources=[req["source_kernel"],*spec["extra_sources"]]
           (folder/"kernel-metadata.json").write_text(json.dumps({
             "id":kernel,"title":kernel.split("/")[-1],"code_file":"pilot.py",
             "language":"python","kernel_type":"script","is_private":True,
-            "enable_gpu":True,"enable_internet":True,"machine_shape":"NvidiaTeslaT4",
+            "enable_gpu":True,"enable_internet":not operator,"machine_shape":"NvidiaTeslaT4",
             "dataset_sources":[],"competition_sources":[],"kernel_sources":sources,"model_sources":[]}))
           with open(os.environ["GITHUB_OUTPUT"],"a") as f:
               f.write("kernel="+kernel+"\n")
@@ -551,8 +557,13 @@ jobs:
           import kagglehub
           req=json.loads(Path("tools/s1_next_pilot_request.json").read_text())
           p=Path(kagglehub.notebook_output_download(sys.argv[1]+"/versions/1",path="s1-next-result.json",force_download=True))
-          r=json.loads(p.read_text())
-          assert r["code_sha"]==req["code_sha"]
+          from tools.s1_pilot_registry import MASK_OPERATOR
+          if req["profile"]==MASK_OPERATOR:
+              from tools.kaggle_s1_sdpa_mask_operator import recover
+              recover(p,req)
+          else:
+              r=json.loads(p.read_text())
+              assert r["code_sha"]==req["code_sha"]
           shutil.copyfile(p,sys.argv[2])
           PY
                 then break; fi
@@ -580,7 +591,7 @@ jobs:
           print("S1_NEXT_RESULT_END")
           assert r["status"]=="completed"
           PY
-          if python -c 'import json; assert json.load(open("tools/s1_next_pilot_request.json"))["profile"] in ("public-ko-factorial-v24","public-ko-factorial-v25","public-ko-factorial-v26")'; then
+          if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-factorial-v24","public-ko-factorial-v25","public-ko-factorial-v26"))'; then
             python tools/analyze_s1_s2_screening.py --source "$RUNNER_TEMP/s1-next-result/s1-next-result.json" --output "$RUNNER_TEMP/s1-next-result/screening.json"
           fi
 

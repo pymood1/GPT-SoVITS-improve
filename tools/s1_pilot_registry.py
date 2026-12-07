@@ -10,6 +10,7 @@ from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1]
 KERNEL=re.compile(r"pymood1/gpt-sovits-s1-next-[0-9]{1,18}")
 SHA=re.compile(r"[0-9a-f]{40}")
+MASK_OPERATOR='public-ko-stock-v5dev-sdpa-mask-operator'
 
 def match(regex,value):
     return isinstance(value,str) and regex.fullmatch(value) is not None
@@ -23,7 +24,12 @@ def load():
             raise ValueError("Invalid profile fields")
         allowed_v1=(profile=="public-ko-seoul-release-v1-benchmark-v44" and
                     spec["extra_sources"].count("pymood1/gpt-sovits-research-45733209444")==1)
-        if not match(KERNEL,spec["source_kernel"]) or any(not match(KERNEL,x) and not (
+        if profile == MASK_OPERATOR:
+            if (spec["source_kernel"] is not None or spec["extra_sources"] != []
+                or spec["timeout_seconds"] != 300 or spec["analysis"] is not None
+                or spec["launcher"] != "tools/kaggle_s1_sdpa_mask_operator.py"):
+                raise ValueError("Invalid data-free SDPA profile")
+        elif not match(KERNEL,spec["source_kernel"]) or any(not match(KERNEL,x) and not (
                 allowed_v1 and x=="pymood1/gpt-sovits-research-45733209444") for x in spec["extra_sources"]):
             raise ValueError("Invalid kernel")
         if len(set([spec["source_kernel"]]+spec["extra_sources"]))!=1+len(spec["extra_sources"]):
@@ -87,6 +93,10 @@ def validate(req,parent):
         return True,True
     if not isinstance(profile,str):raise ValueError("Invalid profile")
     spec=load().get(profile)
+    if profile == MASK_OPERATOR:
+        if not spec or set(req)!=common or source is not None:
+            raise ValueError("SDPA operator cannot mount any kernel")
+        return False,False
     if not spec or set(req)!=common or source!=spec["source_kernel"]:
         raise ValueError("Unknown profile or mismatched source")
     return False,False
