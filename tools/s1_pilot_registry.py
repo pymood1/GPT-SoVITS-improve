@@ -87,6 +87,10 @@ def validate(req,parent):
         if set(req)!=common|{"expected_result_sha"} or source!="pymood1/gpt-sovits-s1-next-46639424243" or req.get("expected_result_sha")!="d77f2f4971c3e72f98707b14cb4aa35416c8382c":
             raise ValueError("Invalid pinned V31 recovery")
         return True,True
+    if profile=="public-ko-stock-v5dev-sdpa-mask-native-recover":
+        if set(req)!=common|{"expected_result_sha"} or source!="pymood1/gpt-sovits-s1-next-47746448737" or req.get("expected_result_sha")!="63edebb263ea8efdb7acba0516807520b32ef10d":
+            raise ValueError("Invalid pinned native mask recovery")
+        return True,True
     if profile=="public-fleurs-ko-recover":
         if set(req)!=common|{"expected_result_sha"} or not match(KERNEL,source) or not match(SHA,req.get("expected_result_sha")):
             raise ValueError("Invalid recovery")

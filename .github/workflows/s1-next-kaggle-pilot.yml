@@ -81,6 +81,8 @@ jobs:
           r=json.loads(Path(sys.argv[1]).read_text())
           req=json.loads(Path("tools/s1_next_pilot_request.json").read_text())
           assert r["code_sha"]==req["expected_result_sha"] and r["status"]=="completed"
+          if req["profile"]=="public-ko-stock-v5dev-sdpa-mask-native-recover":
+              sys.exit(0)  # Native validator emits only a sanitized summary below.
           if req["profile"] in ("public-ko-v35-feasibility-recover","public-ko-v36-feasibility-recover","public-ko-v37-feasibility-recover","public-ko-v39-seoul-feasibility-recover","public-ko-v45-seoul-polarity-recover","public-ko-v47-listen-audit-recover","public-ko-v48-local-pitch-recover","public-ko-v49-guarded-pitch-recover","public-ko-v51-neutral-pitch-recover","public-ko-v52-voiced-neutral-recover","public-ko-v53-zeroth-panel-recover"):
               Path(sys.argv[1]).unlink()
           else:
@@ -333,6 +335,10 @@ jobs:
                 echo "CV22 metadata floor not met; audio preflight skipped"
               fi
             fi
+          elif python -c 'import json; assert json.load(open("tools/s1_next_pilot_request.json"))["profile"]=="public-ko-stock-v5dev-sdpa-mask-native-recover"'; then
+            python tools/recover_native_v5dev.py "$RUNNER_TEMP/observe/s1-next-result.json" --source-version pymood1/gpt-sovits-s1-next-47746448737/versions/1 --mode json > "$RUNNER_TEMP/native-summary.tmp"
+            mv "$RUNNER_TEMP/native-summary.tmp" "$RUNNER_TEMP/observe/native-summary.json"
+            cat "$RUNNER_TEMP/observe/native-summary.json"
           else
             python tools/analyze_s1_s2_screening.py --source "$RUNNER_TEMP/observe/s1-next-result.json" --output "$RUNNER_TEMP/observe/screening.json"
           fi
@@ -344,6 +350,7 @@ jobs:
           path: |
             ${{ runner.temp }}/observe/s1-next-result.json
             ${{ runner.temp }}/observe/screening.json
+            ${{ runner.temp }}/observe/native-summary.json
             ${{ runner.temp }}/observe/generalization.json
             ${{ runner.temp }}/observe/v32-asr-overlap.json
             ${{ runner.temp }}/observe/v31-audit.json
