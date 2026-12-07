@@ -510,7 +510,7 @@ jobs:
           KAGGLE_USERNAME: pymood1
         run: |
           set -euo pipefail
-          if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-stock-v5dev-exact-v50","public-ko-stock-v5dev-one-render-probe","public-ko-stock-v5dev-stage-probe","public-ko-stock-v5dev-cfg-exact-probe"))'; then
+          if python -c 'import json,sys; sys.exit(json.load(open("tools/s1_next_pilot_request.json"))["profile"] not in ("public-ko-stock-v5dev-exact-v50","public-ko-stock-v5dev-one-render-probe","public-ko-stock-v5dev-stage-probe","public-ko-stock-v5dev-cfg-exact-probe","public-ko-stock-v5dev-sdpa-mask-native"))'; then
             python -m pip install --disable-pip-version-check kagglehub
             timeout 240 python -m tools.s1_v50_preflight
           fi

@@ -111,7 +111,7 @@ def load_stock_config(config_type, source, destination):
     return cfg
 
 
-def run(probe, root, ref, prompt, text, receipt_path=None, medium=None, cfg_medium=None):
+def run(probe, root, ref, prompt, text, receipt_path=None, medium=None, cfg_medium=None, mask_medium=None):
     from subprocess import check_output
     if check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip() != PIN:
         raise ValueError("Expected exact pinned runtime checkout")
@@ -156,6 +156,15 @@ def run(probe, root, ref, prompt, text, receipt_path=None, medium=None, cfg_medi
                 text_split_method="cut0", split_bucket=False, return_fragment=False,
                 streaming_mode=False, cache_dit_mode="off",
             ))
+
+        if mask_medium is not None:
+            from v50_mask_pcm import TORCH, native
+            compare = probe.step("mask_compare", lambda: native(
+                probe, engine, torch, np, render, render_with_primary_failure,
+                root, text, mask_medium))
+            probe.report.update(status="completed", stage="finished", results=compare,
+                                torch_build=TORCH, cuda="13.0")
+            return
 
         if cfg_medium is not None:
             from time import perf_counter
@@ -251,16 +260,19 @@ def main():
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--stage-medium", help="Opt-in second fixed target for stock stage profiling")
     modes.add_argument("--cfg-medium", help="Opt-in middle length for the CFG A/B experiment")
+    modes.add_argument("--mask-medium", help="Enable compact mask native PCM A/B")
     args = parser.parse_args()
     probe = Probe()
     if args.stage_medium is not None:
         probe.report = {"status": "failed", "stage": "startup", "stock_only": True, "profile_only": True}
+    if args.mask_medium is not None:
+        probe.report = {"status": "failed", "stage": "startup", "mask_only": True}
     if args.cfg_medium is not None:
         probe.report = {"status": "failed", "stage": "startup", "cfg_only": True}
     try:
         root = args.root.resolve(strict=True)
         ref = args.ref.resolve(strict=True)
-        if not args.prompt.strip() or not args.text.strip() or any(x is not None and not x.strip() for x in (args.stage_medium,args.cfg_medium)):
+        if not args.prompt.strip() or not args.text.strip() or any(x is not None and not x.strip() for x in (args.stage_medium,args.cfg_medium,args.mask_medium)):
             raise ValueError("Expected nonempty reference and target texts")
         for key in list(os.environ):
             if key.startswith("GSV_DBCACHE"):
@@ -268,7 +280,7 @@ def main():
         os.environ.update(GSV_DBCACHE="off", GSV_EXACT_REF_MEL_CACHE="0")
         # Only emit gate names, allowlisted failure kinds, and a sample count.
         with open(os.devnull, "w") as sink, redirect_stdout(sink), redirect_stderr(sink):
-            run(probe, root, ref, args.prompt, args.text, args.failure_receipt, args.stage_medium, args.cfg_medium)
+            run(probe, root, ref, args.prompt, args.text, args.failure_receipt, args.stage_medium, args.cfg_medium, args.mask_medium)
     except Exception as exc:
         probe.report.setdefault("failure_kind", fail_enum(exc))
     print(json.dumps(probe.report, allow_nan=False))

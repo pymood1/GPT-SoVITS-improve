@@ -16,6 +16,7 @@ PROFILE = "public-ko-stock-v5dev-exact-v50"
 PROBE_PROFILE = "public-ko-stock-v5dev-one-render-probe"
 STAGE_PROFILE = "public-ko-stock-v5dev-stage-probe"
 CFG_PROFILE = "public-ko-stock-v5dev-cfg-exact-probe"
+MASK_PROFILE = "public-ko-stock-v5dev-sdpa-mask-native"
 MEDIUM_TEXT = "내일 아침에는 작은 노트를 챙겨 도서관에 들르고 점심을 먹은 뒤에는 강가를 천천히 걸으면서 저녁에 읽을 책을 고르고 싶어요."
 SOURCE_SLUG = "gpt-sovits-s1-next-45952006429"
 SOURCE_KERNEL = "pymood1/" + SOURCE_SLUG
@@ -33,7 +34,7 @@ GPU_UUID = re.compile(r"GPU-(?:[0-9a-fA-F]{8}-)(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]
 
 def validate_request(req):
     if (set(req) != {"profile", "source_kernel", "code_sha"}
-            or req["profile"] not in (PROFILE, PROBE_PROFILE, STAGE_PROFILE, CFG_PROFILE) or req["source_kernel"] != SOURCE_KERNEL
+            or req["profile"] not in (PROFILE, PROBE_PROFILE, STAGE_PROFILE, CFG_PROFILE, MASK_PROFILE) or req["source_kernel"] != SOURCE_KERNEL
             or not SHA.fullmatch(req["code_sha"])):
         raise ValueError("Unexpected benchmark request")
 
@@ -354,9 +355,10 @@ except LookupError:
 assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
 """], "frontend", 180)
     quiet(["git", "diff", "--exit-code", "HEAD", "--"], "runtime-integrity", 45)
-    if req["profile"] in (PROBE_PROFILE, STAGE_PROFILE, CFG_PROFILE):
+    if req["profile"] in (PROBE_PROFILE, STAGE_PROFILE, CFG_PROFILE, MASK_PROFILE):
         stage_mode = req["profile"] == STAGE_PROFILE
         cfg_mode = req["profile"] == CFG_PROFILE
+        mask_mode = req["profile"] == MASK_PROFILE
         report["stage"] = "stock_probe_fetch"
         probe_path = private / "v50_stock_render_probe.py"
         # The worker's request pins the diagnostic code, separately from the
@@ -376,14 +378,19 @@ assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
                 source = quiet(["git", "show", req["code_sha"] + ":tools/" + name], "cfg-source", 25)
                 (private / name).write_bytes(source.read_bytes())
             argv_extra = ["--cfg-medium", MEDIUM_TEXT]
-        report["stage"] = "cfg_compare" if cfg_mode else ("stock_stage_profile" if stage_mode else "stock_probe")
+        if mask_mode:
+            for name in ("v50_mask_pcm.py","build_compact_mask_candidate.py"):
+                source = quiet(["git", "show", req["code_sha"] + ":tools/" + name], "mask-source", 25)
+                (private / name).write_bytes(source.read_bytes())
+            argv_extra = ["--mask-medium", MEDIUM_TEXT]
+        report["stage"] = "mask_compare" if mask_mode else ("cfg_compare" if cfg_mode else ("stock_stage_profile" if stage_mode else "stock_probe"))
         log = private / "stock-probe.log"
         early = private / "stock-first-failure.json"
         exit_code = 0
         try:
             quiet([sys.executable, "-u", str(probe_path), "--root", str(root),
                    "--ref", str(ref), "--prompt", prompt, "--text", TARGET_TEXT,
-                   "--failure-receipt", str(early)] + argv_extra, "stock-probe", 1100 if cfg_mode else (720 if stage_mode else 420))
+                   "--failure-receipt", str(early)] + argv_extra, "stock-probe", 1100 if (cfg_mode or mask_mode) else (720 if stage_mode else 420))
         except subprocess.CalledProcessError as exc:
             exit_code = exc.returncode
         except subprocess.TimeoutExpired:
@@ -398,10 +405,11 @@ assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
             src.seek(max(0, src.seek(0, os.SEEK_END) - 32768))
             output = src.read().decode("utf-8", "replace").splitlines()
         validator = validate_cfg_receipt if cfg_mode else (validate_stage_receipt if stage_mode else validate_probe_receipt)
-        receipt = validator(json.loads(output[-1]))
+        payload = json.loads(output[-1])
+        receipt = validate_mask_receipt(payload,private) if mask_mode else validator(payload)
         if (exit_code, receipt["status"]) not in ((0, "completed"), (2, "failed")):
             raise ValueError("Stock probe receipt does not match exit status")
-        key = "cfg_comparison" if cfg_mode else ("stock_stage_profile" if stage_mode else "stock_probe")
+        key = "mask_comparison" if mask_mode else ("cfg_comparison" if cfg_mode else ("stock_stage_profile" if stage_mode else "stock_probe"))
         report[key] = receipt
         if exit_code == 0:
             report.update(status="completed", stage="finished")
@@ -425,6 +433,29 @@ assert len(nltk.pos_tag(["Korean", "English", "test"])) == 3
     report.update(status="completed", stage="finished", metrics=validate_metrics(metrics))
 
 
+def validate_mask_receipt(r, module_root):
+    core={"status","stage","mask_only"}
+    if type(r) is not dict or not core<=set(r) or r["mask_only"] is not True:
+        raise ValueError("Invalid compact-mask native identity")
+    if r["status"]=="failed":
+        stages={"startup","checkpoint_integrity","runtime_import","single_visible_t4",
+                "config","model_load","reference_audio","mask_compare"}
+        if r["stage"] not in stages or set(r)-core-{"last_passed_stage","failure_kind"}:
+            raise ValueError("Invalid failed native compact-mask receipt")
+        return r
+    if (r["status"]!="completed" or r["stage"]!="finished" or r.get("last_passed_stage")!="mask_compare"
+            or set(r)!=core|{"last_passed_stage","results","torch_build","cuda"}
+            or r["torch_build"]!="2.11.0+cu130" or r["cuda"]!="13.0"):
+        raise ValueError("Wrong completed native compact-mask envelope")
+    sys.path.insert(0,str(module_root))
+    try:
+        from v50_mask_pcm import verify_native_results
+        verify_native_results(r["results"])
+    finally:
+        sys.path.pop(0)
+    return r
+
+
 def relocate_setup(original, checkout):
     # The smoke check also embeds a checkout path, not just a scratch prefix.
     return original.replace(b'"/content/GPT-SoVITS"', b'"' + os.fsencode(checkout) + b'"').replace(
@@ -435,7 +466,7 @@ def main(req):
     start = time.monotonic()
     report = dict(status="failed", stage="request", code_sha=req["code_sha"],
                   speed_code_sha=SPEED_SHA,
-                  profile=req['profile'] if req.get('profile') in (PROFILE, PROBE_PROFILE, STAGE_PROFILE, CFG_PROFILE) else 'invalid',
+                  profile=req['profile'] if req.get('profile') in (PROFILE, PROBE_PROFILE, STAGE_PROFILE, CFG_PROFILE, MASK_PROFILE) else 'invalid',
                   training_performed=False)
     try:
         validate_request(req)
